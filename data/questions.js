@@ -928,7 +928,7 @@ window.THEKO_DATA = {
     },
     {
       id: "crime-q23", genre: "crime", type: "quote",
-      film: "공공의 적", year: 2002, director: "강우석", cast: "설경구·강신일·이문식",
+      film: "공공의 적", year: 2002, director: "강우석", cast: "설경구·강신일",
       quote: "형이 돈이 없다 그래서 패고, 말 안 듣는다 그래서 패고, 어떤 새끼는 얼굴이 기분 나빠서 패고. 그렇게 맞은 애들이 4열 종대 앉아 번호로 연병장 두 바퀴다. 그러니까 조용히 씻고 가라.",
       options: ["공공의 적", "범죄와의 전쟁: 나쁜놈들 전성시대", "부당거래", "베테랑"],
       explanation: "강철중(설경구)이 자신의 처세를 검사에게 늘어놓는 장면. 마지막 '조용히 씻고 가라'까지 통째로 유행어가 됐습니다."
@@ -1213,7 +1213,7 @@ window.THEKO_DATA = {
     },
     {
       id: "romance-q22", genre: "romance", type: "quote",
-      film: "고래사냥", year: 1984, director: "배창호", cast: "김수철·이보희",
+      film: "고래사냥", year: 1984, director: "배창호", cast: "김수철·이미숙·안성기",
       quote: "고래는 내 마음속에 있었어요.",
       options: ["고래사냥", "깊고 푸른 밤", "기쁜 우리 젊은 날", "바보들의 행진"],
       explanation: "배창호 감독의 1984년 영화. 고래를 찾아 나선 청춘들의 헛된 꿈과 낭만을 한 줄로 남긴 대사입니다."
@@ -1498,10 +1498,10 @@ window.THEKO_DATA = {
     },
     {
       id: "drama-q21", genre: "drama", type: "quote",
-      film: "와이키키 브라더스", year: 2001, director: "임순례", cast: "박해일·이선균",
+      film: "와이키키 브라더스", year: 2001, director: "임순례", cast: "이얼·황정민·박원상",
       quote: "행복하니? 우리들 중에 지 하고 싶은 일 하면서 사는 놈 너밖에 없잖아.",
       options: ["와이키키 브라더스", "비트", "생활의 발견", "초록물고기"],
-      explanation: "임순례 감독의 2001년 영화. 한물간 밴드 멤버들의 재기를 그린 작품으로, 박해일의 데뷔작입니다."
+      explanation: "임순례 감독의 2001년 영화. 한물간 출장 밴드의 재기를 그린 작품으로, 이얼과 황정민의 초기 출연작입니다."
     },
     {
       id: "drama-q22", genre: "drama", type: "quote",
