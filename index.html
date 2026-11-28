@@ -6,8 +6,10 @@
 <meta name="theme-color" content="#0A0A10" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="description" content="더코 — 한국 영화 명대사·명장면 퀴즈. 110개의 한국 영화 명대사와 명장면으로 즐기는 4지선다 퀴즈." />
+<meta name="description" content="더코 — 한국 영화 명대사·명장면 퀴즈. 110개의 한국 영화 명대사와 명장면으로 즐기는 4지선다 퀴즈. 친구와 실시간 대결, 도전장, 서든데스, 전체 랭킹." />
 <title>더코 — 한국 영화 명대사·명장면 퀴즈</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/Paperlogy/Paperlogy.css" />
 <link rel="stylesheet" href="styles.css" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0b12'/%3E%3Crect x='10' y='14' width='44' height='10' rx='3' fill='%23e8c87a'/%3E%3Crect x='10' y='28' width='44' height='24' rx='3' fill='none' stroke='%23e8c87a' stroke-width='3'/%3E%3Cpath d='M28 35l10 5-10 5z' fill='%23e8c87a'/%3E%3C/svg%3E" />
 </head>
@@ -32,6 +34,24 @@
         <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
       </div>
     </header>
+
+    <div class="play-row">
+      <button id="go-room" class="play-card" type="button">
+        <span class="pc-emoji" aria-hidden="true">⚡</span>
+        <span class="pc-body">
+          <span class="pc-name">친구랑 실시간 대결</span>
+          <span class="pc-sub">방 코드로 같이 풀기</span>
+        </span>
+        <span class="pc-arrow" aria-hidden="true">▶</span>
+      </button>
+      <button id="go-rank" class="play-card slim" type="button">
+        <span class="pc-emoji" aria-hidden="true">🏆</span>
+        <span class="pc-body">
+          <span class="pc-name">전체 랭킹</span>
+          <span class="pc-sub">오늘의 1위</span>
+        </span>
+      </button>
+    </div>
 
     <div class="block">
       <div class="block-title"><span>모드 선택</span><em id="mode-desc">대사를 읽고 영화 맞히기</em></div>
@@ -63,11 +83,29 @@
       <div id="combo" class="combo">🔥 0</div>
     </header>
 
+    <!-- 서든데스: 목숨 + 15초 타이머 -->
+    <div id="sudden-bar" class="sudden-bar" hidden>
+      <div class="lives" id="lives" aria-label="남은 목숨">❤️❤️❤️</div>
+      <div class="timer-wrap">
+        <div class="timer-bar"><i id="timer-fill"></i></div>
+        <span class="timer-num" id="timer-num">15</span>
+      </div>
+    </div>
+
+    <!-- 대결: 상대 진행 상황 -->
+    <div id="vs-bar" class="vs-bar" hidden>
+      <span class="vs-me"><b id="vs-my-score">0</b> 나</span>
+      <span class="vs-sep">VS</span>
+      <span class="vs-them"><b id="vs-them-score">0</b> <em id="vs-them-name">상대</em></span>
+      <span class="vs-note" id="vs-note"></span>
+    </div>
+
     <div class="quiz-body">
       <div class="q-card" id="q-card">
         <div class="q-type" id="q-type">명대사 → 영화 맞추기</div>
         <div id="q-media" class="q-media"></div>
         <p class="q-ask" id="q-ask">이 대사의 영화는?</p>
+        <p class="q-vs" id="q-vs" hidden></p>
       </div>
 
       <div class="hint-row">
@@ -84,18 +122,46 @@
     </div>
   </section>
 
-  <!-- ───────────── 결과 ───────────── -->
+  <!-- ───────────── 결과 (일반 · 서든데스) ───────────── -->
   <section id="screen-result" class="screen">
     <div class="result-top">
       <div class="score-ring" id="score-ring">
         <div class="score-inner">
           <b id="r-score">0</b>
-          <span>점</span>
+          <span id="r-score-unit">점</span>
         </div>
       </div>
       <p class="result-grade" id="r-grade">팝콘 관객</p>
       <p class="result-sub" id="r-sub">10문제 중 0문제 정답</p>
       <p class="result-best" id="r-best"></p>
+    </div>
+
+    <div class="rank-block" id="rank-block" hidden>
+      <div class="rank-block-head">
+        <span id="rank-title">🏆 전체 랭킹</span>
+        <em id="rank-note"></em>
+      </div>
+      <div class="rank-me-row">
+        <span class="rank-chip" id="rank-pos">—</span>
+        <span class="rank-me-name" id="rank-name">영화팬1234</span>
+        <button id="rank-rename" class="rank-edit" type="button">닉네임</button>
+      </div>
+      <form class="rank-rename-form" id="rank-rename-form" hidden>
+        <input id="rank-name-input" type="text" maxlength="16" inputmode="text" autocomplete="nickname" placeholder="닉네임 (16자)" />
+        <button type="submit" class="rank-save">저장</button>
+      </form>
+    </div>
+
+    <div class="challenge-block" id="challenge-block" hidden>
+      <button id="make-challenge" class="challenge-btn" type="button">
+        <span aria-hidden="true">🔗</span> 도전장 링크 만들기
+      </button>
+      <p class="challenge-hint">친구가 같은 10문제로 도전합니다</p>
+      <div class="challenge-link" id="challenge-link" hidden>
+        <input id="challenge-url" type="text" readonly />
+        <button id="challenge-copy" type="button">복사</button>
+        <button id="challenge-share" type="button">공유</button>
+      </div>
     </div>
 
     <div class="share-block">
@@ -118,13 +184,13 @@
         <p class="sc-grade" id="sc-grade">팝콘 관객</p>
         <p class="sc-line" id="sc-line">10문제 중 0문제 정답</p>
         <div class="sc-stats">
-          <div><span>정답</span><b id="sc-correct">0 / 10</b></div>
-          <div><span>정답률</span><b id="sc-acc">0%</b></div>
-          <div><span>최고 콤보</span><b id="sc-combo">0</b></div>
+          <div><span id="sc-label-1">정답</span><b id="sc-correct">0 / 10</b></div>
+          <div><span id="sc-label-2">정답률</span><b id="sc-acc">0%</b></div>
+          <div><span id="sc-label-3">최고 콤보</span><b id="sc-combo">0</b></div>
         </div>
         <div class="sc-foot">
           <span>너는 몇 점 나올까?</span>
-          <em>movie-quiz-bice.vercel.app</em>
+          <em>deoco.vercel.app</em>
         </div>
       </div>
 
@@ -147,6 +213,200 @@
     <div id="review" class="review"></div>
   </section>
 
+  <!-- ───────────── 도전장 도착 ───────────── -->
+  <section id="screen-ch-intro" class="screen">
+    <header class="sub-head">
+      <button class="icon-btn" data-go="home" aria-label="홈으로">←</button>
+      <h2>도전장이 도착했어요</h2>
+    </header>
+
+    <div class="ch-card">
+      <div class="ch-glow" aria-hidden="true"></div>
+      <p class="ch-from"><span id="ch-name">영화팬1234</span>님의 도전장</p>
+      <div class="ch-score"><b id="ch-score">8</b><span>/ 10점</span></div>
+      <p class="ch-time" id="ch-time">42초 만에 완주</p>
+      <p class="ch-line" id="ch-line">같은 10문제, 같은 순서로 겨룹니다</p>
+    </div>
+
+    <div class="ch-actions">
+      <button id="ch-accept" class="primary">도전 수락 — 같은 10문제 풀기</button>
+      <button class="ghost" data-go="home">그냥 내 퀴즈 풀기</button>
+    </div>
+    <p class="ch-hint" id="ch-hint">점수가 같으면 더 빨리 끝낸 쪽이 이깁니다.</p>
+  </section>
+
+  <!-- ───────────── 도전장 결과 ───────────── -->
+  <section id="screen-ch-result" class="screen">
+    <div class="vs-verdict-wrap">
+      <p class="vs-verdict" id="chv-verdict">승리!</p>
+      <p class="vs-verdict-sub" id="chv-sub">도전자를 이겼습니다</p>
+    </div>
+
+    <div class="vs-cards">
+      <div class="vs-card me" id="chv-me">
+        <span class="vc-who">나</span>
+        <b class="vc-score" id="chv-me-score">8</b>
+        <span class="vc-meta" id="chv-me-meta">8/10 · 41초</span>
+      </div>
+      <div class="vs-card them">
+        <span class="vc-who" id="chv-them-name">도전자</span>
+        <b class="vc-score" id="chv-them-score">8</b>
+        <span class="vc-meta" id="chv-them-meta">8/10 · 52초</span>
+      </div>
+    </div>
+
+    <div class="vs-rows-head">
+      <span>문제별 승부</span>
+      <em id="chv-summary"></em>
+    </div>
+    <div class="vs-col-head" aria-hidden="true">
+      <span></span><span>문제</span><span>나</span><span>도전자</span>
+    </div>
+    <div class="vs-rows" id="chv-rows"></div>
+
+    <div class="challenge-link" id="chv-link" hidden>
+      <input id="chv-url" type="text" readonly />
+      <button id="chv-copy" type="button">복사</button>
+      <button id="chv-share" type="button">공유</button>
+    </div>
+
+    <div class="result-actions">
+      <button id="chv-again" class="primary">같은 10문제로 다시</button>
+      <button id="chv-make" class="ghost">내 도전장 만들기</button>
+      <button class="ghost" data-go="home">홈으로</button>
+    </div>
+  </section>
+
+  <!-- ───────────── 실시간 대결 · 입장 ───────────── -->
+  <section id="screen-room-entry" class="screen">
+    <header class="sub-head">
+      <button class="icon-btn" data-go="home" aria-label="홈으로">←</button>
+      <h2>친구랑 실시간 대결</h2>
+    </header>
+
+    <label class="field">
+      <span>닉네임</span>
+      <input id="room-nick" type="text" maxlength="16" autocomplete="nickname" placeholder="영화팬1234" />
+    </label>
+
+    <div class="room-tabs" role="tablist" aria-label="대결 방식">
+      <button id="tab-create" class="room-tab active" type="button" role="tab" aria-selected="true">방 만들기</button>
+      <button id="tab-join" class="room-tab" type="button" role="tab" aria-selected="false">코드로 입장</button>
+    </div>
+
+    <div class="room-panel" id="panel-create">
+      <p class="panel-label">모드</p>
+      <div class="chips" id="room-mode-chips"></div>
+      <p class="panel-label">장르</p>
+      <div class="chips" id="room-genre-chips"></div>
+      <button id="room-create" class="primary">방 만들기 — 6자리 코드 생성</button>
+    </div>
+
+    <div class="room-panel" id="panel-join" hidden>
+      <p class="panel-label">방 코드</p>
+      <input id="room-code-input" class="code-input" type="text" maxlength="6" inputmode="text" autocomplete="off" spellcheck="false" placeholder="A7K9M2" />
+      <button id="room-join" class="primary">입장하기</button>
+    </div>
+
+    <div class="room-help">
+      <p><b>방장</b>이 코드를 만들고 <b>대결 시작</b>을 누르면, 같은 10문제가 양쪽 화면에 동시에 뜹니다.</p>
+      <p>카톡으로 초대 링크를 보내면 코드 입력 없이 바로 들어옵니다.</p>
+      <p class="room-help-note" id="room-entry-note" hidden></p>
+    </div>
+  </section>
+
+  <!-- ───────────── 실시간 대결 · 로비 ───────────── -->
+  <section id="screen-room" class="screen">
+    <header class="sub-head">
+      <button id="room-exit" class="icon-btn" aria-label="나가기">←</button>
+      <h2>대결 로비</h2>
+    </header>
+
+    <div class="lobby-card">
+      <p class="lobby-label">방 코드</p>
+      <div class="lobby-code" id="lobby-code">A7K9M2</div>
+      <div class="lobby-code-btns">
+        <button id="room-copy" class="ghost" type="button">초대 링크 복사</button>
+        <button id="room-share" class="ghost" type="button">공유</button>
+      </div>
+      <p class="lobby-mode" id="lobby-mode">전체 · 명대사 · 10문제</p>
+    </div>
+
+    <div class="lobby-players" id="lobby-players"></div>
+
+    <p class="lobby-status" id="lobby-status">상대를 기다리는 중…</p>
+    <p class="lobby-error" id="lobby-error" hidden></p>
+
+    <div class="lobby-actions">
+      <button id="room-start" class="primary" disabled>대결 시작</button>
+      <button id="room-leave" class="ghost">방 나가기</button>
+    </div>
+  </section>
+
+  <!-- ───────────── 실시간 대결 · 결과 ───────────── -->
+  <section id="screen-room-result" class="screen">
+    <div class="vs-verdict-wrap">
+      <p class="vs-verdict" id="rm-verdict">승리!</p>
+      <p class="vs-verdict-sub" id="rm-sub">1문제 차이로 이겼습니다</p>
+    </div>
+
+    <div class="vs-cards">
+      <div class="vs-card me">
+        <span class="vc-who">나</span>
+        <b class="vc-score" id="rm-me-score">0</b>
+        <span class="vc-meta" id="rm-me-meta">0/10 · 0초</span>
+      </div>
+      <div class="vs-card them">
+        <span class="vc-who" id="rm-them-name">상대</span>
+        <b class="vc-score" id="rm-them-score">0</b>
+        <span class="vc-meta" id="rm-them-meta">—</span>
+      </div>
+    </div>
+
+    <div class="review-head">
+      <span>내가 틀린 문제</span>
+      <em id="rm-wrong"></em>
+    </div>
+    <div id="rm-review" class="review"></div>
+
+    <div class="result-actions">
+      <button id="rm-again" class="primary">같은 방에서 다시</button>
+      <button id="rm-leave" class="ghost">방 나가기</button>
+      <button class="ghost" data-go="home">홈으로</button>
+    </div>
+  </section>
+
+  <!-- ───────────── 전체 랭킹 ───────────── -->
+  <section id="screen-rank" class="screen">
+    <header class="sub-head">
+      <button class="icon-btn" data-go="home" aria-label="홈으로">←</button>
+      <h2>🏆 전체 랭킹</h2>
+    </header>
+
+    <div class="room-tabs" role="tablist" aria-label="랭킹 종류">
+      <button id="rank-tab-solo" class="room-tab active" type="button" role="tab" aria-selected="true">일반</button>
+      <button id="rank-tab-sudden" class="room-tab" type="button" role="tab" aria-selected="false">서든데스</button>
+    </div>
+
+    <div class="rank-board" id="rank-board">
+      <div class="rank-loading" id="rank-loading">불러오는 중…</div>
+      <ol class="rank-list" id="rank-list"></ol>
+      <p class="rank-empty" id="rank-empty" hidden>아직 기록이 없어요. 첫 1위가 되어보세요!</p>
+    </div>
+
+    <div class="rank-self" id="rank-self" hidden>
+      <span class="rank-chip" id="rank-self-pos">—</span>
+      <span id="rank-self-name">나</span>
+      <em id="rank-self-meta"></em>
+    </div>
+
+    <p class="rank-caption" id="rank-caption">점수 → 최고 연속 정답 → 빠른 시간 순</p>
+    <div class="result-actions">
+      <button id="rank-play" class="primary">지금 도전하기</button>
+      <button class="ghost" data-go="home">홈으로</button>
+    </div>
+  </section>
+
 </main>
 
 <script>
@@ -156,6 +416,7 @@
   window.addEventListener('unhandledrejection', function (e) { window.__thekoErrors.push('rejection: ' + e.reason); });
 </script>
 <script src="data/questions.js"></script>
+<script src="js/net.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,29 +1,54 @@
-/* 더코 — 한국 영화 명대사·명장면 퀴즈 (정적 웹 앱, 의존성 없음) */
+/* 더코 — 한국 영화 명대사·명장면 퀴즈 (정적 웹 앱, 의존성 없음)
+ * ─────────────────────────────────────────────────────────
+ *  · 일반 퀴즈 (명대사 · 명장면 · 혼합) 10문제
+ *  · 🔥 서든데스 — 목숨 3개, 문제당 15초, 틀릴 때까지
+ *  · 🔗 비동기 도전장 — 같은 10문제로 승부 (?c=코드 / ?challenge=압축본)
+ *  · ⚡ 실시간 방 대결 — 6자리 코드 + 초대 링크 (?room=코드)
+ *  · 🏆 전체 랭킹 (일반 / 서든데스)
+ */
 (function () {
   "use strict";
 
   var DATA = window.THEKO_DATA;
+  var NET = window.ThekoNet;
   var STORE_KEY = "theko.stats.v1";
+  var NICK_KEY = "theko.nick.v1";
+
+  var ROUND = 10;
+  var POINTS = 10;
+  var SUDDEN_LIVES = 3;
+  var SUDDEN_SECONDS = 15;
 
   var MODES = [
     { id: "quote", emoji: "💬", name: "명대사", sub: "→ 영화", desc: "대사를 읽고 영화 맞히기" },
     { id: "scene", emoji: "🖼️", name: "명장면", sub: "→ 대사", desc: "장면을 보고 대사 맞히기" },
-    { id: "mix",   emoji: "🎲", name: "혼합", sub: "10문제", desc: "명대사 + 명장면 섞어서" }
+    { id: "mix", emoji: "🎲", name: "혼합", sub: "10문제", desc: "명대사 + 명장면 섞어서" },
+    { id: "sudden", emoji: "🔥", name: "서든데스", sub: "목숨 3개", desc: "15초 안에! 틀리면 끝" }
+  ];
+
+  var SCREENS = [
+    "screen-home", "screen-quiz", "screen-result",
+    "screen-ch-intro", "screen-ch-result",
+    "screen-room-entry", "screen-room", "screen-room-result",
+    "screen-rank"
   ];
 
   var state = {
     mode: "quote",
     genre: "all",
-    deck: [],
-    idx: 0,
-    score: 0,
-    combo: 0,
-    maxCombo: 0,
-    answered: false,
-    hintUsed: false,
-    records: [],
-    lastResult: null
+    nick: "",
+    roomMode: "mix",
+    roomGenre: "all",
+    rankBoard: "solo"
   };
+
+  var run = null;            /* 진행 중인 판 */
+  var lastResult = null;     /* 결과 화면·공유 카드용 */
+  var roomSession = null;    /* 실시간 방 세션 */
+  var pendingChallenge = null;
+
+  var QMAP = {};
+  DATA.questions.forEach(function (q) { QMAP[q.id] = q; });
 
   /* ───────── 저장소 ───────── */
 
@@ -37,15 +62,42 @@
   }
 
   function saveStats(stats) {
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(stats));
-    } catch (e) {
-      /* 저장이 막힌 브라우저에서도 퀴즈는 계속 진행 */
-    }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(stats)); } catch (e) { /* 무시 */ }
   }
 
-  function statKey(genre, mode) {
-    return genre + ":" + mode;
+  function statKey(genre, mode) { return genre + ":" + mode; }
+
+  function cleanNick(value) {
+    var v = String(value == null ? "" : value);
+    v = v.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/g, "");
+    v = v.replace(/[\u0000-\u001f]/g, " ");
+    v = v.replace(/\s+/g, " ").trim();
+    return v.slice(0, 16);
+  }
+
+  function loadNick() {
+    var n = "";
+    try { n = localStorage.getItem(NICK_KEY) || ""; } catch (e) { n = ""; }
+    return cleanNick(n);
+  }
+
+  function saveNick(n) {
+    state.nick = n;
+    try { localStorage.setItem(NICK_KEY, n); } catch (e) { /* 무시 */ }
+    var inputs = ["room-nick", "rank-name-input"];
+    inputs.forEach(function (id) {
+      var input = el(id);
+      if (input && input.value !== n) input.value = n;
+    });
+    var label = el("rank-name");
+    if (label) label.textContent = n;
+  }
+
+  function ensureNick() {
+    var n = loadNick();
+    if (!n) n = "영화팬" + (1000 + Math.floor(Math.random() * 9000));
+    saveNick(n);
+    return n;
   }
 
   /* ───────── 유틸 ───────── */
@@ -77,22 +129,80 @@
   }
 
   function roundSize(mode, genre) {
-    if (mode === "mix") {
-      var all = pool(genre).length;
-      return Math.min(10, all);
-    }
-    return Math.min(10, pool(genre, mode).length);
+    if (mode === "sudden") return pool(genre).length;
+    if (mode === "mix") return Math.min(ROUND, pool(genre).length);
+    return Math.min(ROUND, pool(genre, mode).length);
   }
 
-  function buildDeck() {
-    var size = roundSize(state.mode, state.genre);
-
-    if (state.mode === "mix") {
-      var scenes = shuffle(pool(state.genre, "scene")).slice(0, Math.min(3, size));
-      var quotes = shuffle(pool(state.genre, "quote")).slice(0, Math.max(0, size - scenes.length));
+  function buildDeck(mode, genre) {
+    var size = roundSize(mode, genre);
+    if (mode === "sudden") return shuffle(pool(genre)).slice(0, size);
+    if (mode === "mix") {
+      var scenes = shuffle(pool(genre, "scene")).slice(0, Math.min(3, size));
+      var quotes = shuffle(pool(genre, "quote")).slice(0, Math.max(0, size - scenes.length));
       return shuffle(quotes.concat(scenes));
     }
-    return shuffle(pool(state.genre, state.mode)).slice(0, size);
+    return shuffle(pool(genre, mode)).slice(0, size);
+  }
+
+  function modeLabel(mode) {
+    if (mode === "quote") return "명대사";
+    if (mode === "scene") return "명장면";
+    if (mode === "sudden") return "서든데스";
+    return "혼합";
+  }
+
+  function correctAnswer(q) {
+    return q.type === "quote" ? q.film : q.answer;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function secondsOf(results) {
+    var ms = 0;
+    results.forEach(function (r) { ms += r.ms || 0; });
+    return Math.round(ms / 100) / 10;
+  }
+
+  function correctCount(results) {
+    return results.filter(function (r) { return r.ok; }).length;
+  }
+
+  function fmtSecs(sec) {
+    if (sec == null) return "—";
+    if (sec < 60) return (Math.round(sec * 10) / 10) + "초";
+    var m = Math.floor(sec / 60);
+    var s = Math.round(sec - m * 60);
+    return m + "분 " + s + "초";
+  }
+
+  function toast(message, nodeId) {
+    var node = el(nodeId || "share-note");
+    if (!node) return;
+    node.textContent = message;
+    node.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { node.hidden = true; }, 3200);
+  }
+
+  function base64url(text) {
+    var bytes = new TextEncoder().encode(text);
+    var bin = "";
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function fromBase64url(code) {
+    var b64 = String(code).replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
   }
 
   /* ───────── 홈 화면 ───────── */
@@ -102,7 +212,7 @@
     wrap.innerHTML = "";
     MODES.forEach(function (m) {
       var b = document.createElement("button");
-      b.className = "mode";
+      b.className = "mode" + (m.id === "sudden" ? " mode-sudden" : "");
       b.type = "button";
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(state.mode === m.id));
@@ -122,8 +232,12 @@
     el("mode-desc").textContent = desc ? desc.desc : "";
   }
 
-  function bestText(record) {
+  function bestText(record, mode) {
     if (!record || !record.plays) return "첫 도전";
+    if (mode === "sudden") {
+      var streak = record.bestStreak || record.maxCombo || 0;
+      return streak ? "최고 " + streak + "연속" : "첫 도전";
+    }
     return "최고 " + record.best + "점 · " + record.bestAcc + "%";
   }
 
@@ -146,7 +260,7 @@
           '<span class="g-text"><span class="g-name">전체 · 랜덤</span>' +
           '<span class="g-desc">' + g.desc + '</span>' +
           '<span class="g-meta"><span class="g-count">' + size + "문제</span>" +
-          '<span class="g-best">' + bestText(rec) + "</span></span></span>" +
+          '<span class="g-best">' + bestText(rec, state.mode) + "</span></span></span>" +
           '<span class="g-arrow" aria-hidden="true">▶</span>';
       } else {
         b.innerHTML =
@@ -154,7 +268,7 @@
           '<span class="g-name">' + g.name + "</span>" +
           '<span class="g-desc">' + g.desc + "</span>" +
           '<span class="g-meta"><span class="g-count">' + size + "문제</span>" +
-          '<span class="g-best">' + bestText(rec) + "</span></span>";
+          '<span class="g-best">' + bestText(rec, state.mode) + "</span></span>";
       }
 
       b.addEventListener("click", function () {
@@ -174,44 +288,89 @@
       "총 " + DATA.questions.length + "문제 · 명대사 " + q + " · 명장면 " + s + " (한국 영화)";
   }
 
-  /* ───────── 퀴즈 화면 ───────── */
+  /* ───────── 화면 전환 ───────── */
 
   function showScreen(id) {
-    ["screen-home", "screen-quiz", "screen-result"].forEach(function (s) {
-      el(s).classList.toggle("active", s === id);
+    SCREENS.forEach(function (s) {
+      var node = el(s);
+      if (node) node.classList.toggle("active", s === id);
     });
     window.scrollTo(0, 0);
   }
 
+  /* ───────── 퀴즈 엔진 ───────── */
+
   function startRound(genre) {
     state.genre = genre;
-    state.deck = buildDeck();
-    state.idx = 0;
-    state.score = 0;
-    state.combo = 0;
-    state.maxCombo = 0;
-    state.records = [];
-    if (!state.deck.length) return;
+    var mode = state.mode;
+    var deck = buildDeck(mode, genre);
+    if (!deck.length) return;
+    startQuiz({
+      kind: mode === "sudden" ? "sudden" : "solo",
+      mode: mode,
+      genre: genre,
+      deck: deck
+    });
+  }
+
+  function startQuiz(cfg) {
+    stopTimer();
+    run = {
+      kind: cfg.kind,
+      mode: cfg.mode || state.mode,
+      genre: cfg.genre || "all",
+      deck: cfg.deck,
+      idx: 0,
+      answered: false,
+      hintUsed: false,
+      score: 0,
+      combo: 0,
+      maxCombo: 0,
+      lives: SUDDEN_LIVES,
+      results: [],
+      startedAt: Date.now(),
+      qStart: Date.now(),
+      challenge: cfg.challenge || null,
+      room: cfg.room || null,
+      theirCorrect: 0,
+      theirDone: false,
+      themLeft: false,
+      rankEntry: null,
+      timer: null,
+      timeLeft: SUDDEN_SECONDS
+    };
+
+    el("screen-quiz").classList.toggle("is-sudden", run.kind === "sudden");
+    el("screen-quiz").classList.toggle("is-vs", run.kind === "challenge" || run.kind === "room");
+    el("sudden-bar").hidden = run.kind !== "sudden";
+    el("vs-bar").hidden = !(run.kind === "challenge" || run.kind === "room");
+    el("q-vs").hidden = true;
+
+    if (run.kind === "room" && roomSession) {
+      roomSession.inGame = true;
+    }
+
     showScreen("screen-quiz");
     renderQuestion();
+    updateLiveHud();
   }
 
   function renderQuestion() {
-    var q = state.deck[state.idx];
+    var q = run.deck[run.idx];
     if (!q) return;
 
-    state.answered = false;
-    state.hintUsed = false;
+    run.answered = false;
+    run.hintUsed = false;
+    run.qStart = Date.now();
 
-    el("q-index").textContent = (state.idx + 1) + " / " + state.deck.length;
-    el("q-genre").textContent = genreName(state.genre) + " · " + (state.mode === "mix" ? "혼합" : state.mode === "scene" ? "명장면" : "명대사");
-    el("progress-fill").style.width = ((state.idx) / state.deck.length * 100) + "%";
+    var total = run.deck.length;
+    el("q-index").textContent = run.kind === "sudden" ? "🔥 " + (run.idx + 1) + "번째" : (run.idx + 1) + " / " + total;
+    el("q-genre").textContent = genreName(run.genre) + " · " + modeLabel(run.mode);
+    el("progress-fill").style.width = (run.idx / total * 100) + "%";
     updateCombo();
 
     el("q-type").textContent = q.type === "quote" ? "💬 명대사 → 영화 맞추기" : "🖼️ 명장면 → 대사 맞추기";
-    el("q-ask").textContent = q.type === "quote"
-      ? "이 대사가 나온 영화는?"
-      : "이 장면에서 나온 대사는?";
+    el("q-ask").textContent = q.type === "quote" ? "이 대사가 나온 영화는?" : "이 장면에서 나온 대사는?";
 
     var media = el("q-media");
     media.innerHTML = "";
@@ -248,36 +407,120 @@
       var b = document.createElement("button");
       b.type = "button";
       b.className = "option";
-      b.innerHTML =
-        '<span class="badge">' + "ABCD".charAt(i) + "</span>" +
-        '<span class="opt-text"></span>';
+      b.innerHTML = '<span class="badge">' + "ABCD".charAt(i) + '</span><span class="opt-text"></span>';
       b.querySelector(".opt-text").textContent = text;
       if (longOpt) b.classList.add("long");
       b.addEventListener("click", function () { answer(i, b); });
       opts.appendChild(b);
     });
 
-    el("feedback").hidden = true;
-    el("feedback").className = "feedback";
-    el("next-btn").hidden = true;
-    el("next-btn").textContent = state.idx === state.deck.length - 1 ? "결과 보기 →" : "다음 문제 →";
+    var fb = el("feedback");
+    fb.hidden = true;
+    fb.className = "feedback";
+    fb.innerHTML = "";
+
+    var nextBtn = el("next-btn");
+    nextBtn.hidden = true;
+    nextBtn.textContent = "다음 문제 →";
+
+    el("q-vs").hidden = true;
+    el("q-vs").textContent = "";
+
+    if (run.kind === "sudden") startTimer();
+
+    updateLiveHud();
   }
 
   function updateCombo() {
     var c = el("combo");
-    c.textContent = "🔥 " + state.combo;
-    c.classList.toggle("hot", state.combo >= 2);
-    if (state.combo > 0) {
+    c.textContent = "🔥 " + run.combo;
+    c.classList.toggle("hot", run.combo >= 2);
+    if (run.combo > 0) {
       c.classList.remove("pop");
       void c.offsetWidth;
       c.classList.add("pop");
     }
   }
 
+  function updateLivesUi() {
+    var hearts = "";
+    for (var i = 0; i < SUDDEN_LIVES; i++) hearts += i < run.lives ? "❤️" : "🖤";
+    var node = el("lives");
+    if (node) node.textContent = hearts;
+  }
+
+  function updateLiveHud() {
+    if (!run) return;
+    if (run.kind === "sudden") {
+      updateLivesUi();
+      paintTimer();
+    }
+    if (run.kind === "challenge" || run.kind === "room") {
+      var mine = correctCount(run.results);
+      el("vs-my-score").textContent = String(mine);
+      el("vs-them-score").textContent = String(run.theirCorrect);
+      if (run.kind === "challenge") {
+        el("vs-them-name").textContent = run.challenge.n;
+        el("vs-note").textContent = "도전자 " + run.challenge.co + "/" + run.challenge.de.length;
+        el("vs-note").classList.remove("live");
+      } else {
+        var opp = roomSession && roomSession.opponent;
+        el("vs-them-name").textContent = opp ? opp.nick : "상대";
+        el("vs-note").textContent = run.themLeft ? "상대 나감" : (run.theirDone ? "상대 완료" : "대결 중");
+        el("vs-note").classList.toggle("live", !run.theirDone && !run.themLeft);
+      }
+    }
+  }
+
+  /* ───────── 서든데스 타이머 ───────── */
+
+  function paintTimer() {
+    if (!run) return;
+    var left = Math.max(0, run.timeLeft);
+    var num = el("timer-num");
+    var fill = el("timer-fill");
+    if (num) num.textContent = String(Math.ceil(left));
+    if (fill) {
+      fill.style.width = (left / SUDDEN_SECONDS * 100) + "%";
+      fill.classList.toggle("danger", left <= 5);
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    run.timeLeft = SUDDEN_SECONDS;
+    paintTimer();
+    run.timer = setInterval(function () {
+      if (!run || run.answered) return;
+      run.timeLeft -= 0.1;
+      if (run.timeLeft <= 0) {
+        run.timeLeft = 0;
+        paintTimer();
+        stopTimer();
+        answer(-1, null);
+        return;
+      }
+      paintTimer();
+      if (run.timeLeft <= 3.05 && run.timeLeft >= 2.95) {
+        var bar = el("sudden-bar");
+        if (bar) { bar.classList.remove("tick"); void bar.offsetWidth; bar.classList.add("tick"); }
+      }
+    }, 100);
+  }
+
+  function stopTimer() {
+    if (run && run.timer) {
+      clearInterval(run.timer);
+      run.timer = null;
+    }
+  }
+
+  /* ───────── 답변 ───────── */
+
   function showHint() {
-    var q = state.deck[state.idx];
-    if (!q || state.answered || state.hintUsed) return;
-    state.hintUsed = true;
+    var q = run && run.deck[run.idx];
+    if (!q || run.answered || run.hintUsed) return;
+    run.hintUsed = true;
     var hint = el("hint-text");
     hint.textContent = q.year + "년 · " + q.director + " 감독 · " + q.cast;
     hint.hidden = false;
@@ -286,17 +529,16 @@
     b.innerHTML = "💡 힌트 사용함";
   }
 
-  function correctAnswer(q) {
-    return q.type === "quote" ? q.film : q.answer;
-  }
-
   function answer(index, btn) {
-    if (state.answered) return;
-    var q = state.deck[state.idx];
-    var chosen = q.options[index];
+    if (!run || run.answered) return;
+    var q = run.deck[run.idx];
+    var chosen = index >= 0 ? q.options[index] : null;
     var right = correctAnswer(q);
     var ok = chosen === right;
-    state.answered = true;
+    var ms = Date.now() - run.qStart;
+
+    run.answered = true;
+    stopTimer();
 
     var buttons = el("options").querySelectorAll(".option");
     for (var i = 0; i < buttons.length; i++) {
@@ -309,48 +551,63 @@
     }
 
     if (ok) {
-      state.score += 10;
-      state.combo += 1;
-      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      run.score += POINTS;
+      run.combo += 1;
+      if (run.combo > run.maxCombo) run.maxCombo = run.combo;
     } else {
-      state.combo = 0;
+      run.combo = 0;
+      if (run.kind === "sudden") run.lives = Math.max(0, run.lives - 1);
     }
     updateCombo();
 
-    state.records.push({ q: q, chosen: chosen, correct: ok });
+    run.results.push({ q: q, chosen: chosen, ok: ok, ms: ms, timeout: index < 0 });
 
     var fb = el("feedback");
     fb.className = "feedback " + (ok ? "ok" : "no");
     fb.hidden = false;
     var film = q.film + " (" + q.year + ")";
     var meta = q.director + " 감독 · " + q.cast;
+    var head = ok ? "⭕ 정답!" : (index < 0 ? "⏱️ 시간 초과" : "❌ 아쉽네요");
+    var extra = "";
+
+    if (run.kind === "challenge" && run.challenge) {
+      var theyOk = !!run.challenge.an[run.idx];
+      extra = '<p class="fb-vs ' + (theyOk ? "they-ok" : "they-no") + '">' +
+        escapeHtml(run.challenge.n) + " 도전자: " + (theyOk ? "정답" : "오답") + "</p>";
+    }
+    if (run.kind === "sudden" && !ok) {
+      extra = '<p class="fb-vs lives-left">남은 목숨 ' + run.lives + "개</p>";
+    }
+
     fb.innerHTML =
-      '<div class="fb-head">' + (ok ? "⭕ 정답!" : "❌ 아쉽네요") + "</div>" +
+      '<div class="fb-head">' + head + "</div>" +
       '<p class="fb-film">' + escapeHtml(film) + " <span>" + escapeHtml(meta) + "</span></p>" +
-      '<p class="fb-text">' + escapeHtml(q.explanation) + "</p>";
+      '<p class="fb-text">' + escapeHtml(q.explanation) + "</p>" + extra;
 
-    el("next-btn").hidden = false;
+    var last = run.idx >= run.deck.length - 1;
+    var dead = run.kind === "sudden" && run.lives <= 0;
+    var nextBtn = el("next-btn");
+    nextBtn.hidden = false;
+    nextBtn.textContent = (last || dead) ? "결과 보기 →" : "다음 문제 →";
 
-    el("progress-fill").style.width = ((state.idx + 1) / state.deck.length * 100) + "%";
-  }
+    el("progress-fill").style.width = ((run.idx + 1) / run.deck.length * 100) + "%";
+    updateLiveHud();
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
+    if (run.kind === "room") sendRoomProgress(false);
   }
 
   function next() {
-    if (!state.answered) return;
-    if (state.idx >= state.deck.length - 1) {
+    if (!run || !run.answered) return;
+    var dead = run.kind === "sudden" && run.lives <= 0;
+    if (run.idx >= run.deck.length - 1 || dead) {
       finish();
       return;
     }
-    state.idx += 1;
+    run.idx += 1;
     renderQuestion();
   }
 
-  /* ───────── 결과 ───────── */
+  /* ───────── 결과 (일반 · 서든데스) ───────── */
 
   function gradeOf(acc) {
     if (acc === 1) return { title: "🏆 더코 마스터", line: "한국 영화로 밥 먹고 사는 사람" };
@@ -360,103 +617,193 @@
     return { title: "🎟️ 팝콘 관객", line: "오늘은 팝콘이 더 맛있었죠" };
   }
 
+  function suddenGrade(streak) {
+    if (streak >= 25) return { title: "🔥 전설의 시네필", line: "영화관이 곧 집" };
+    if (streak >= 15) return { title: "🔥 명대사 사냥꾼", line: "대사를 통째로 외우는 중" };
+    if (streak >= 8) return { title: "🍿 영화 덕후", line: "주말엔 무조건 영화관" };
+    if (streak >= 4) return { title: "🎞️ 필름 수집가 지망생", line: "명작 리스트 하나 더 늘릴 때" };
+    return { title: "🎟️ 팝콘 관객", line: "다음엔 더 갈 수 있어요" };
+  }
+
   function finish() {
-    var total = state.deck.length;
-    var correct = state.records.filter(function (r) { return r.correct; }).length;
+    stopTimer();
+    if (!run) return;
+    if (run.kind === "challenge") { finishChallenge(); return; }
+    if (run.kind === "room") { finishRoom(); return; }
+    finishSolo();
+  }
+
+  function finishSolo() {
+    var total = run.results.length || run.deck.length;
+    var correct = correctCount(run.results);
     var acc = total ? Math.round(correct / total * 100) : 0;
-    var grade = gradeOf(total ? correct / total : 0);
+    var isSudden = run.kind === "sudden";
+    var seconds = secondsOf(run.results);
+    var grade = isSudden ? suddenGrade(run.maxCombo) : gradeOf(total ? correct / total : 0);
 
     var stats = loadStats();
-    var key = statKey(state.genre, state.mode);
-    var prev = stats[key] || { plays: 0, best: 0, bestAcc: 0 };
-    var prevBest = prev.best;
-    var prevPlays = prev.plays;
+    var key = statKey(run.genre, run.mode);
+    var prev = stats[key] || { plays: 0, best: 0, bestAcc: 0, bestStreak: 0 };
+    var prevPlays = prev.plays || 0;
+    var prevBest = prev.best || 0;
 
     stats[key] = {
       plays: prevPlays + 1,
-      best: Math.max(prevBest, state.score),
+      best: Math.max(prevBest, run.score),
       bestAcc: Math.max(prev.bestAcc || 0, acc),
-      last: state.score,
+      bestStreak: Math.max(prev.bestStreak || 0, run.maxCombo),
+      last: run.score,
       lastAcc: acc
     };
     saveStats(stats);
 
-    el("r-score").textContent = state.score;
+    el("r-score").textContent = isSudden ? run.maxCombo : run.score;
+    el("r-score-unit").textContent = isSudden ? "연속" : "점";
     el("r-grade").textContent = grade.title;
-    el("r-sub").textContent =
-      total + "문제 중 " + correct + "문제 정답 · 정답률 " + acc + "%" +
-      (state.maxCombo >= 2 ? " · 최고 " + state.maxCombo + "연속 정답" : "");
-    el("score-ring").style.setProperty("--pct", acc);
+    el("r-sub").textContent = isSudden
+      ? "맞힌 문제 " + correct + "개 · " + run.score + "점 · 정답률 " + acc + "% · " + fmtSecs(seconds)
+      : total + "문제 중 " + correct + "문제 정답 · 정답률 " + acc + "%" +
+        (run.maxCombo >= 2 ? " · 최고 " + run.maxCombo + "연속 정답" : "");
+    el("score-ring").style.setProperty("--pct", isSudden ? Math.min(100, run.maxCombo * 8) : acc);
 
     var best = el("r-best");
-    if (prevPlays > 0 && state.score > prevBest) {
+    if (isSudden) {
+      if (prevPlays > 0 && run.maxCombo > (prev.bestStreak || 0)) {
+        best.textContent = "🏅 최고 연속 기록 갱신! (이전 " + (prev.bestStreak || 0) + "연속)";
+      } else if (prevPlays > 0) {
+        best.textContent = grade.line + " · 장르 최고 " + Math.max(prev.bestStreak || 0, run.maxCombo) + "연속";
+      } else {
+        best.textContent = grade.line + " · 첫 기록 저장됨";
+      }
+    } else if (prevPlays > 0 && run.score > prevBest) {
       best.textContent = "🏅 최고 기록 갱신! (이전 " + prevBest + "점)";
     } else if (prevPlays > 0) {
-      best.textContent = grade.line + " · 장르 최고 " + Math.max(prevBest, state.score) + "점";
+      best.textContent = grade.line + " · 장르 최고 " + Math.max(prevBest, run.score) + "점";
     } else {
       best.textContent = grade.line + " · 첫 기록 저장됨";
     }
 
-    state.lastResult = {
+    lastResult = {
+      kind: run.kind,
+      board: isSudden ? "sudden" : "solo",
       total: total,
       correct: correct,
       acc: acc,
-      score: state.score,
-      maxCombo: state.maxCombo,
+      score: run.score,
+      streak: run.maxCombo,
+      maxCombo: run.maxCombo,
+      seconds: seconds,
       grade: grade,
-      genre: state.genre,
-      mode: state.mode
+      genre: run.genre,
+      mode: run.mode
     };
-    renderShareCard(state.lastResult);
 
-    var wrong = state.records.filter(function (r) { return !r.correct; });
-    el("wrong-count").textContent = wrong.length ? wrong.length + "문제" : "없음";
+    renderShareCard(lastResult);
+    renderReview(run.results, "review", "wrong-count");
+    renderResultExtras(lastResult);
 
-    var review = el("review");
+    showScreen("screen-result");
+    renderGenres();
+  }
+
+  function renderResultExtras(r) {
+    el("sc-label-1").textContent = "정답";
+    el("sc-label-2").textContent = "정답률";
+    el("sc-label-3").textContent = r.kind === "sudden" ? "최고 연속" : "최고 콤보";
+
+    var rankBlock = el("rank-block");
+    rankBlock.hidden = false;
+    el("rank-title").textContent = r.kind === "sudden" ? "🏆 서든데스 랭킹" : "🏆 전체 랭킹";
+    el("rank-note").textContent = "등록 중…";
+    el("rank-pos").textContent = "—";
+    el("rank-name").textContent = state.nick;
+    el("rank-rename-form").hidden = true;
+
+    var entry = {
+      board: r.board,
+      nickname: state.nick,
+      score: r.score,
+      correct: r.correct,
+      total: r.total,
+      streak: r.streak,
+      seconds: r.seconds,
+      genre: r.genre
+    };
+    if (run) run.rankEntry = entry;
+
+    submitRank(entry);
+
+    var chBlock = el("challenge-block");
+    var canChallenge = r.board === "solo";
+    chBlock.hidden = !canChallenge;
+    if (canChallenge) {
+      el("challenge-link").hidden = true;
+      el("make-challenge").disabled = false;
+      el("make-challenge").innerHTML = '<span aria-hidden="true">🔗</span> 도전장 링크 만들기';
+    }
+  }
+
+  function submitRank(entry) {
+    if (!NET) {
+      el("rank-note").textContent = "랭킹 서버를 불러오지 못했어요";
+      return;
+    }
+    NET.submitScore(entry).then(function (res) {
+      if (!res) return;
+      el("rank-pos").textContent = res.rank ? res.rank + "위" : "—";
+      var best = res.best || {};
+      el("rank-name").textContent = best.nickname || entry.nickname;
+      el("rank-note").textContent = res.saved
+        ? "내 최고 기록으로 등록됐어요"
+        : "이미 더 좋은 기록이 있어요 (" + (best.score || 0) + "점)";
+    }).catch(function () {
+      el("rank-note").textContent = "랭킹 서버에 연결하지 못했어요 · 기록은 기기에 저장";
+      el("rank-pos").textContent = "—";
+    });
+  }
+
+  function renderReview(records, listId, countId) {
+    var wrong = records.filter(function (r) { return !r.ok; });
+    var countNode = el(countId);
+    if (countNode) countNode.textContent = wrong.length ? wrong.length + "문제" : "없음";
+
+    var review = el(listId);
+    if (!review) return;
     review.innerHTML = "";
     if (!wrong.length) {
       var empty = document.createElement("div");
       empty.className = "review-empty";
       empty.textContent = "틀린 문제가 없습니다. 완벽해요! 🏆";
       review.appendChild(empty);
-    } else {
-      wrong.forEach(function (r) {
-        var q = r.q;
-        var d = document.createElement("details");
-        d.className = "review-item";
-        var chosenText = q.type === "quote" ? r.chosen : "“" + r.chosen + "”";
-        var head = document.createElement("summary");
-        head.innerHTML = '<span class="rv-no">오답</span><span class="rv-q"></span>';
-        head.querySelector(".rv-q").textContent =
-          q.type === "quote" ? q.quote : q.film + " 명장면";
-        var body = document.createElement("div");
-        body.className = "rv-body";
-        body.innerHTML =
-          '<div class="rv-line">내 답: <span class="rv-chosen"></span></div>' +
-          '<div class="rv-film">' + escapeHtml(q.film + " (" + q.year + ")") + "</div>" +
-          '<div class="rv-answer"></div>' +
-          '<div class="rv-text">' + escapeHtml(q.explanation) + "</div>";
-        body.querySelector(".rv-chosen").textContent = chosenText;
-        body.querySelector(".rv-answer").textContent =
-          q.type === "quote" ? "정답 영화: " + correctAnswer(q) : "정답 대사: “" + correctAnswer(q) + "”";
-        d.appendChild(head);
-        d.appendChild(body);
-        review.appendChild(d);
-      });
+      return;
     }
-
-    showScreen("screen-result");
-    renderGenres();
+    wrong.forEach(function (r) {
+      var q = r.q;
+      var d = document.createElement("details");
+      d.className = "review-item";
+      var chosenText = r.timeout ? "시간 초과" : (q.type === "quote" ? r.chosen : "“" + r.chosen + "”");
+      var head = document.createElement("summary");
+      head.innerHTML = '<span class="rv-no">오답</span><span class="rv-q"></span>';
+      head.querySelector(".rv-q").textContent = q.type === "quote" ? q.quote : q.film + " 명장면";
+      var body = document.createElement("div");
+      body.className = "rv-body";
+      body.innerHTML =
+        '<div class="rv-line">내 답: <span class="rv-chosen"></span></div>' +
+        '<div class="rv-film">' + escapeHtml(q.film + " (" + q.year + ")") + "</div>" +
+        '<div class="rv-answer"></div>' +
+        '<div class="rv-text">' + escapeHtml(q.explanation) + "</div>";
+      body.querySelector(".rv-chosen").textContent = chosenText;
+      body.querySelector(".rv-answer").textContent =
+        q.type === "quote" ? "정답 영화: " + correctAnswer(q) : "정답 대사: “" + correctAnswer(q) + "”";
+      d.appendChild(head);
+      d.appendChild(body);
+      review.appendChild(d);
+    });
   }
 
   /* ───────── 결과 공유 카드 ───────── */
 
-  function modeLabel(mode) {
-    return mode === "quote" ? "명대사" : mode === "scene" ? "명장면" : "혼합";
-  }
-
   function plainGrade(grade) {
-    /* 카드에서는 이모지를 빼고 칭호만 씁니다 */
     return String(grade.title).replace(/^[\s\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]+/u, "");
   }
 
@@ -465,17 +812,22 @@
     el("sc-mode").textContent = genreName(r.genre) + " · " + modeLabel(r.mode);
     el("sc-score").textContent = r.score;
     el("sc-grade").textContent = r.grade.title;
-    el("sc-line").textContent = r.total + "문제 중 " + r.correct + "문제 정답";
+    el("sc-line").textContent = r.kind === "sudden"
+      ? r.correct + "문제 정답 · 최고 " + r.streak + "연속"
+      : r.total + "문제 중 " + r.correct + "문제 정답";
     el("sc-correct").textContent = r.correct + " / " + r.total;
     el("sc-acc").textContent = r.acc + "%";
-    el("sc-combo").textContent = String(r.maxCombo);
+    el("sc-combo").textContent = String(r.kind === "sudden" ? r.streak : r.maxCombo);
   }
 
   function shareText(r) {
     return (
       "더코 — 한국 영화 명대사·명장면 퀴즈\n" +
-      genreName(r.genre) + " · " + modeLabel(r.mode) + " " + r.total + "문제\n" +
-      r.score + "점 (" + r.correct + "/" + r.total + " · 정답률 " + r.acc + "%) · " + plainGrade(r.grade) + "\n" +
+      genreName(r.genre) + " · " + modeLabel(r.mode) + "\n" +
+      (r.kind === "sudden"
+        ? r.score + "점 · 최고 " + r.streak + "연속 (" + r.correct + "문제 정답)"
+        : r.score + "점 (" + r.correct + "/" + r.total + " · 정답률 " + r.acc + "%)") +
+      " · " + plainGrade(r.grade) + "\n" +
       "너는 몇 점 나올까?"
     );
   }
@@ -499,16 +851,14 @@
     ctx.closePath();
   }
 
-  /* 1080×1350 카드 이미지를 그립니다 */
   function buildShareCanvas(r) {
     var W = 1080, H = 1350, P = 88;
     var canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
     var ctx = canvas.getContext("2d");
-    var font = "-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif";
+    var font = "'Paperlogy', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif";
 
-    /* 배경 */
     var bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
     bg.addColorStop(0, "#221e2e");
     bg.addColorStop(0.52, "#0c0c13");
@@ -529,7 +879,6 @@
     ctx.fillStyle = warm;
     ctx.fillRect(0, 0, W, H);
 
-    /* 테두리 */
     ctx.strokeStyle = "rgba(232, 200, 122, 0.3)";
     ctx.lineWidth = 2;
     roundRect(ctx, 34, 34, W - 68, H - 68, 34);
@@ -546,7 +895,6 @@
     ctx.lineTo(W - 34, 34);
     ctx.stroke();
 
-    /* 브랜드 */
     var GOLD = "#e8c87a";
     var CREAM = "#f6efe2";
     var MUTED = "#9a97a8";
@@ -569,7 +917,6 @@
     ctx.textBaseline = "middle";
     ctx.fillText("THEKO", P + 76, P + 27);
 
-    /* 장르·모드 칩 */
     var modeText = genreName(r.genre) + " · " + modeLabel(r.mode);
     ctx.font = "500 24px " + font;
     var chipW = ctx.measureText(modeText).width + 44;
@@ -582,7 +929,6 @@
     ctx.fillText(modeText, W - P - chipW / 2, P + 28);
     ctx.textAlign = "left";
 
-    /* 카드 상단 여백: 옅은 워드마크와 한 줄 소개 */
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(232, 200, 122, 0.16)";
@@ -603,7 +949,6 @@
     ctx.fillText("한국 영화 명대사 · 명장면 퀴즈", W / 2, 552);
     ctx.textAlign = "left";
 
-    /* 점수 */
     var scoreGrad = ctx.createLinearGradient(0, 520, 0, 800);
     scoreGrad.addColorStop(0, "#fff8e6");
     scoreGrad.addColorStop(0.5, "#f0d79b");
@@ -619,17 +964,16 @@
     ctx.font = "500 40px " + font;
     ctx.fillText("점", P + scoreW + 10, 786);
 
-    /* 칭호 */
     ctx.fillStyle = CREAM;
     ctx.font = "800 58px " + font;
     ctx.fillText(plainGrade(r.grade), P, 872);
 
-    /* 한 줄 요약 */
     ctx.fillStyle = MUTED;
     ctx.font = "500 30px " + font;
-    ctx.fillText(r.total + "문제 중 " + r.correct + "문제 정답 · 정답률 " + r.acc + "%", P, 922);
+    ctx.fillText(r.kind === "sudden"
+      ? r.correct + "문제 정답 · 최고 " + r.streak + "연속 · 정답률 " + r.acc + "%"
+      : r.total + "문제 중 " + r.correct + "문제 정답 · 정답률 " + r.acc + "%", P, 922);
 
-    /* 통계 */
     ctx.strokeStyle = "rgba(232, 200, 122, 0.18)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -640,7 +984,9 @@
     var stats = [
       { label: "정답", value: r.correct + " / " + r.total },
       { label: "정답률", value: r.acc + "%" },
-      { label: "최고 콤보", value: String(r.maxCombo) }
+      r.kind === "sudden"
+        ? { label: "최고 연속", value: String(r.streak) }
+        : { label: "최고 콤보", value: String(r.maxCombo) }
     ];
     var colW = (W - P * 2) / 3;
     stats.forEach(function (s, i) {
@@ -661,7 +1007,6 @@
       ctx.fillText(s.value, x + 22, 1082);
     });
 
-    /* 푸터 */
     ctx.setLineDash([10, 10]);
     ctx.strokeStyle = "rgba(232, 200, 122, 0.24)";
     ctx.beginPath();
@@ -676,18 +1021,10 @@
     ctx.fillStyle = MUTED2;
     ctx.font = "500 24px " + font;
     ctx.textAlign = "right";
-    ctx.fillText("movie-quiz-bice.vercel.app", W - P, 1216);
+    ctx.fillText("deoco.vercel.app", W - P, 1216);
     ctx.textAlign = "left";
 
     return canvas;
-  }
-
-  function showNote(msg) {
-    var n = el("share-note");
-    n.textContent = msg;
-    n.hidden = false;
-    clearTimeout(showNote.timer);
-    showNote.timer = setTimeout(function () { n.hidden = true; }, 4200);
   }
 
   function canvasBlob(canvas) {
@@ -705,54 +1042,66 @@
     return "theko-" + r.score + "jeom-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".png";
   }
 
+  /* 캔버스에 Paperlogy 가 실제로 적용되도록 폰트를 먼저 불러온다 */
+  function ensureFonts() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var jobs = ["400", "500", "700", "800"].map(function (w) {
+      return document.fonts.load(w + " 40px Paperlogy");
+    });
+    return Promise.all(jobs)['catch'](function () { return null; }).then(function () {
+      return document.fonts.ready;
+    })['catch'](function () { return null; });
+  }
+
   function saveImage() {
-    var r = state.lastResult;
-    if (!r) return;
+    if (!lastResult) return;
     try {
-      var canvas = buildShareCanvas(r);
-      canvasBlob(canvas).then(function (blob) {
+      ensureFonts().then(function () {
+        var canvas = buildShareCanvas(lastResult);
+        return canvasBlob(canvas);
+      }).then(function (blob) { 
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
         a.href = url;
-        a.download = fileName(r);
+        a.download = fileName(lastResult);
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        showNote("이미지를 저장했어요. 새 창이 열리면 이미지를 길게 눌러 '사진에 저장'을 눌러주세요.");
-      }).catch(function () {
-        showNote("이미지를 만들지 못했어요. 공유하기를 눌러보세요.");
+        toast("이미지를 저장했어요. 새 창이 열리면 이미지를 길게 눌러 '사진에 저장'을 눌러주세요.");
+      })['catch'](function () {
+        toast("이미지를 만들지 못했어요. 공유하기를 눌러보세요.");
       });
     } catch (e) {
-      showNote("이미지를 만들지 못했어요. 공유하기를 눌러보세요.");
+      toast("이미지를 만들지 못했어요. 공유하기를 눌러보세요.");
     }
   }
 
   function sendShare() {
-    var r = state.lastResult;
-    if (!r) return;
-    var text = shareText(r);
+    if (!lastResult) return;
+    var text = shareText(lastResult);
     var url = shareUrl();
 
     function copyFallback() {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text + "\n" + url).then(function () {
-          showNote("공유 문구와 주소를 복사했어요. 카톡에 붙여넣어 보세요.");
+          toast("공유 문구와 주소를 복사했어요. 카톡에 붙여넣어 보세요.");
         }).catch(function () {
-          showNote("복사가 막혀 있어요. 주소를 직접 적어 보내주세요: " + url);
+          toast("복사가 막혀 있어요. 주소를 직접 적어 보내주세요: " + url);
         });
         return;
       }
-      showNote("이 브라우저에서는 공유를 지원하지 않아요. 주소: " + url);
+      toast("이 브라우저에서는 공유를 지원하지 않아요. 주소: " + url);
     }
 
     if (!navigator.share) { copyFallback(); return; }
 
     try {
-      var canvas = buildShareCanvas(r);
-      canvasBlob(canvas).then(function (blob) {
+      ensureFonts().then(function () {
+        return canvasBlob(buildShareCanvas(lastResult));
+      }).then(function (blob) {
         var file = null;
-        try { file = new File([blob], fileName(r), { type: "image/png" }); } catch (e) { file = null; }
+        try { file = new File([blob], fileName(lastResult), { type: "image/png" }); } catch (e) { file = null; }
         if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
           return navigator.share({ files: [file], text: text + "\n" + url });
         }
@@ -765,22 +1114,746 @@
     }
   }
 
+  /* ───────── 🔗 비동기 도전장 ───────── */
+
+  function makeChallenge() {
+    if (!run || !run.results.length) return;
+    var payload = challengePayload();
+    var btn = el("make-challenge");
+    btn.disabled = true;
+    btn.textContent = "링크 만드는 중…";
+
+    var base = shareUrl();
+
+    function useLink(url) {
+      var box = el("challenge-link");
+      box.hidden = false;
+      el("challenge-url").value = url;
+      btn.disabled = false;
+      btn.innerHTML = '<span aria-hidden="true">🔗</span> 도전장 링크 다시 만들기';
+    }
+
+    var fallback = function () {
+      useLink(base + "?challenge=" + base64url(JSON.stringify(payload)));
+    };
+
+    if (!NET) { fallback(); return; }
+
+    NET.createChallenge(payload).then(function (res) {
+      if (res && res.ok && res.code) useLink(base + "?c=" + res.code);
+      else fallback();
+    }).catch(fallback);
+  }
+
+  function challengePayload() {
+    return {
+      v: 1,
+      n: state.nick,
+      sc: run.score,
+      co: correctCount(run.results),
+      se: secondsOf(run.results),
+      de: run.results.map(function (r) { return r.q.id; }),
+      an: run.results.map(function (r) { return r.ok ? 1 : 0; })
+    };
+  }
+
+  /* 도전장 결과 화면에서 "내 도전장 만들기" */
+  function makeChallengeAgain() {
+    if (!run || !run.results.length) return;
+    var payload = challengePayload();
+    var box = el("chv-link");
+    var btn = el("chv-make");
+    btn.disabled = true;
+    var base = shareUrl();
+
+    function useLink(url) {
+      box.hidden = false;
+      el("chv-url").value = url;
+      btn.disabled = false;
+    }
+
+    var fallback = function () {
+      useLink(base + "?challenge=" + base64url(JSON.stringify(payload)));
+    };
+
+    if (!NET) { fallback(); return; }
+    NET.createChallenge(payload).then(function (res) {
+      if (res && res.ok && res.code) useLink(base + "?c=" + res.code);
+      else fallback();
+    }).catch(fallback);
+  }
+
+  function copyTo(inputId) {
+    var input = el(inputId);
+    if (!input || !input.value) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(input.value).then(function () {
+        toast("링크를 복사했어요. 친구에게 붙여넣어 보내세요.");
+      }).catch(function () {
+        input.select();
+        toast("링크를 길게 눌러 복사해 주세요.");
+      });
+      return;
+    }
+    input.select();
+    toast("링크를 길게 눌러 복사해 주세요.");
+  }
+
+  function shareFromUrl(inputId) {
+    var url = el(inputId).value;
+    if (!url) return;
+    if (navigator.share) {
+      navigator.share({
+        title: "더코 도전장",
+        text: state.nick + "님의 도전장 — 같은 10문제로 겨눠보세요!",
+        url: url
+      }).catch(function () { /* 취소 */ });
+      return;
+    }
+    copyTo(inputId);
+  }
+
+  function openChallenge(payload) {
+    if (!payload || !Array.isArray(payload.de) || !payload.de.length) {
+      el("ch-hint").textContent = "도전장을 읽지 못했어요. 링크가 만료됐거나 일부가 잘렸을 수 있어요.";
+      el("ch-accept").disabled = true;
+      el("ch-name").textContent = "알 수 없음";
+      el("ch-score").textContent = "?";
+      el("ch-time").textContent = "";
+      showScreen("screen-ch-intro");
+      return;
+    }
+    var deck = [];
+    var answers = [];
+    payload.de.forEach(function (id, i) {
+      if (QMAP[id]) {
+        deck.push(QMAP[id]);
+        answers.push(payload.an && payload.an[i] ? 1 : 0);
+      }
+    });
+    if (!deck.length) {
+      el("ch-hint").textContent = "도전장의 문제를 찾지 못했어요.";
+      el("ch-accept").disabled = true;
+      showScreen("screen-ch-intro");
+      return;
+    }
+
+    pendingChallenge = {
+      n: cleanNick(payload.n) || "영화팬",
+      co: Number(payload.co) || 0,
+      se: Number(payload.se) || 0,
+      de: deck.map(function (q) { return q.id; }),
+      an: answers,
+      sc: Number(payload.sc) || 0
+    };
+
+    el("ch-name").textContent = pendingChallenge.n;
+    el("ch-score").textContent = String(pendingChallenge.co);
+    el("ch-time").textContent = pendingChallenge.se ? fmtSecs(pendingChallenge.se) + " 만에 완주" : "기록을 남기고 떠났어요";
+    el("ch-line").textContent = "같은 " + deck.length + "문제, 같은 순서로 겨룹니다";
+    el("ch-accept").disabled = false;
+    el("ch-hint").textContent = "점수가 같으면 더 빨리 끝낸 쪽이 이깁니다.";
+    showScreen("screen-ch-intro");
+  }
+
+  function loadChallengeCode(code) {
+    if (!NET) return;
+    showScreen("screen-ch-intro");
+    el("ch-hint").textContent = "도전장을 여는 중…";
+    el("ch-accept").disabled = true;
+    NET.getChallenge(code).then(function (res) {
+      if (res && res.ok && res.payload) openChallenge(res.payload);
+      else {
+        el("ch-hint").textContent = "도전장을 찾지 못했어요. 링크가 만료됐을 수 있어요.";
+        el("ch-accept").disabled = true;
+        el("ch-name").textContent = "만료된 도전장";
+        el("ch-score").textContent = "?";
+        el("ch-time").textContent = "";
+      }
+    }).catch(function () {
+      el("ch-hint").textContent = "도전장을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.";
+    });
+  }
+
+  function acceptChallenge() {
+    if (!pendingChallenge) return;
+    var deck = pendingChallenge.de.map(function (id) { return QMAP[id]; }).filter(Boolean);
+    var answers = pendingChallenge.an.slice(0, deck.length);
+    startQuiz({
+      kind: "challenge",
+      mode: "mix",
+      genre: "all",
+      deck: deck,
+      challenge: { n: pendingChallenge.n, co: pendingChallenge.co, se: pendingChallenge.se, an: answers, de: pendingChallenge.de, sc: pendingChallenge.sc }
+    });
+  }
+
+  function finishChallenge() {
+    var total = run.results.length;
+    var mine = correctCount(run.results);
+    var mySecs = secondsOf(run.results);
+    var ch = run.challenge;
+    var theirs = ch.co;
+    var verdict;
+    if (mine > theirs) verdict = "win";
+    else if (mine < theirs) verdict = "lose";
+    else if (mySecs + 0.05 < ch.se) verdict = "win";
+    else if (mySecs > ch.se + 0.05) verdict = "lose";
+    else verdict = "draw";
+
+    var map = {
+      win: { title: "승리!", sub: "도전자를 이겼습니다" },
+      lose: { title: "패배", sub: "다음엔 이길 수 있어요" },
+      draw: { title: "무승부", sub: "점수도 시간도 똑같습니다" }
+    };
+    var v = map[verdict];
+    if (verdict === "win" && mine === theirs) v.sub = "같은 점수, 더 빠른 기록으로 이겼습니다";
+    if (verdict === "lose" && mine === theirs) v.sub = "같은 점수, 상대가 더 빨랐습니다";
+
+    el("chv-verdict").textContent = v.title;
+    el("chv-verdict").className = "vs-verdict " + verdict;
+    el("chv-sub").textContent = v.sub;
+    el("chv-me-score").textContent = String(mine);
+    el("chv-me-meta").textContent = mine + "/" + total + " · " + fmtSecs(mySecs);
+    el("chv-them-score").textContent = String(theirs);
+    el("chv-them-name").textContent = ch.n;
+    el("chv-them-meta").textContent = theirs + "/" + ch.de.length + " · " + fmtSecs(ch.se);
+
+    var same = 0;
+    var rows = el("chv-rows");
+    rows.innerHTML = "";
+    run.results.forEach(function (r, i) {
+      var theyOk = !!ch.an[i];
+      if (theyOk === r.ok) same += 1;
+      var row = document.createElement("div");
+      row.className = "vs-row " + (r.ok && !theyOk ? "win" : (!r.ok && theyOk ? "lose" : "tie"));
+      row.innerHTML =
+        '<span class="vr-no">' + (i + 1) + "</span>" +
+        '<span class="vr-q"></span>' +
+        '<span class="vr-me">' + (r.ok ? "⭕" : "❌") + "</span>" +
+        '<span class="vr-them">' + (theyOk ? "⭕" : "❌") + "</span>";
+      row.querySelector(".vr-q").textContent = r.q.type === "quote" ? r.q.quote : r.q.film + " 명장면";
+      rows.appendChild(row);
+    });
+    el("chv-summary").textContent = "같은 결과 " + same + "문제";
+
+    lastResult = null;
+    showScreen("screen-ch-result");
+  }
+
+  /* ───────── ⚡ 실시간 방 대결 ───────── */
+
+  var ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+  function roomCode() {
+    var s = "";
+    for (var i = 0; i < 6; i++) s += ROOM_ALPHABET.charAt(Math.floor(Math.random() * ROOM_ALPHABET.length));
+    return s;
+  }
+
+  function normalizeCode(value) {
+    return String(value == null ? "" : value).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  }
+
+  function openRoomEntry(prefill) {
+    ensureNick();
+    el("room-nick").value = state.nick;
+    var note = el("room-entry-note");
+    if (prefill) {
+      el("room-code-input").value = normalizeCode(prefill);
+      switchRoomTab("join");
+      note.hidden = false;
+      note.textContent = "초대 링크로 들어왔어요. 닉네임을 정하고 입장을 누르면 바로 대결 로비로 이동합니다.";
+    } else {
+      note.hidden = true;
+      switchRoomTab("create");
+    }
+    renderRoomChips();
+    showScreen("screen-room-entry");
+  }
+
+  function switchRoomTab(kind) {
+    var create = kind === "create";
+    el("tab-create").classList.toggle("active", create);
+    el("tab-join").classList.toggle("active", !create);
+    el("tab-create").setAttribute("aria-selected", String(create));
+    el("tab-join").setAttribute("aria-selected", String(!create));
+    el("panel-create").hidden = !create;
+    el("panel-join").hidden = create;
+  }
+
+  function renderRoomChips() {
+    var modes = el("room-mode-chips");
+    modes.innerHTML = "";
+    MODES.filter(function (m) { return m.id !== "sudden"; }).forEach(function (m) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (state.roomMode === m.id ? " on" : "");
+      b.textContent = m.emoji + " " + m.name;
+      b.addEventListener("click", function () {
+        state.roomMode = m.id;
+        renderRoomChips();
+      });
+      modes.appendChild(b);
+    });
+
+    var genres = el("room-genre-chips");
+    genres.innerHTML = "";
+    DATA.genres.forEach(function (g) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (state.roomGenre === g.id ? " on" : "");
+      b.textContent = g.name;
+      b.addEventListener("click", function () {
+        state.roomGenre = g.id;
+        renderRoomChips();
+      });
+      genres.appendChild(b);
+    });
+  }
+
+  function enteredNick() {
+    var value = cleanNick(el("room-nick").value);
+    if (value) { saveNick(value); return value; }
+    return ensureNick();
+  }
+
+  function createRoom() {
+    var nick = enteredNick();
+    var code = roomCode();
+    enterRoom(code, true, nick);
+  }
+
+  function joinRoomInput() {
+    var code = normalizeCode(el("room-code-input").value);
+    if (code.length !== 6) {
+      var note = el("room-entry-note");
+      note.hidden = false;
+      note.textContent = "방 코드는 6자리입니다. 코드를 다시 확인해 주세요.";
+      return;
+    }
+    var nick = enteredNick();
+    enterRoom(code, false, nick);
+  }
+
+  function leaveRoom(silent) {
+    if (roomSession && roomSession.net) {
+      if (roomSession.inGame && !silent) {
+        roomSession.net.broadcast("leave", { nickname: roomSession.nick });
+      }
+      roomSession.net.close();
+    }
+    roomSession = null;
+    if (run && run.kind === "room") {
+      run = null;
+    }
+  }
+
+  function enterRoom(code, isHost, nick) {
+    leaveRoom(true);
+    roomSession = {
+      code: code,
+      isHost: isHost,
+      nick: nick,
+      net: null,
+      players: [],
+      opponent: null,
+      inGame: false,
+      started: false,
+      status: "connecting"
+    };
+
+    el("lobby-code").textContent = code;
+    el("lobby-mode").textContent = genreName(state.roomGenre) + " · " + modeLabel(state.roomMode) + " · " + ROUND + "문제";
+    el("lobby-status").textContent = isHost ? "상대를 기다리는 중…" : "방장을 기다리는 중…";
+    el("lobby-status").className = "lobby-status";
+    el("lobby-error").hidden = true;
+    el("room-start").disabled = true;
+    el("room-start").hidden = !isHost;
+    renderLobbyPlayers();
+    showScreen("screen-room");
+
+    var net = NET.room(code, {
+      nick: nick,
+      host: isHost,
+      state: { joinedAt: Date.now() },
+      onStatus: function (status) { onRoomStatus(status); },
+      onPlayers: function (players) { onRoomPlayers(players); },
+      onEvent: function (event, payload) { onRoomEvent(event, payload); }
+    });
+    roomSession.net = net;
+    net.connect();
+  }
+
+  function onRoomStatus(status) {
+    if (!roomSession) return;
+    roomSession.status = status;
+    var statusNode = el("lobby-status");
+    if (status === "connecting") {
+      statusNode.textContent = "연결 중…";
+    } else if (status === "offline") {
+      statusNode.textContent = "연결이 끊겼어요 · 다시 연결 중…";
+      statusNode.classList.add("warn");
+    } else if (status === "lost") {
+      statusNode.textContent = "연결할 수 없어요. 네트워크를 확인하고 다시 시도해 주세요.";
+      statusNode.classList.add("warn");
+      el("lobby-error").hidden = false;
+      el("lobby-error").textContent = "실시간 서버에 연결하지 못했습니다.";
+    } else if (status === "online") {
+      statusNode.classList.remove("warn");
+      updateLobbyStatus();
+    }
+    if (status === "lost" && run && run.kind === "room") {
+      run.themLeft = true;
+      el("vs-note").textContent = "연결 끊김";
+    }
+  }
+
+  function onRoomPlayers(players) {
+    if (!roomSession) return;
+    roomSession.players = players;
+    var others = players.filter(function (p) { return !p.self; });
+    roomSession.opponent = others[0] || null;
+    renderLobbyPlayers();
+    updateLobbyStatus();
+
+    if (run && run.kind === "room") {
+      if (roomSession.opponent) {
+        el("vs-them-name").textContent = roomSession.opponent.nick;
+      } else if (roomSession.started) {
+        run.themLeft = true;
+        el("vs-note").textContent = "상대 나감";
+      }
+    }
+  }
+
+  function renderLobbyPlayers() {
+    var wrap = el("lobby-players");
+    if (!wrap || !roomSession) return;
+    wrap.innerHTML = "";
+
+    var me = roomSession.players.filter(function (p) { return p.self; })[0];
+    var them = roomSession.opponent;
+
+    wrap.appendChild(playerCard({
+      nick: me ? me.nick : roomSession.nick,
+      tag: roomSession.isHost ? "방장" : "나",
+      state: "me",
+      ready: true
+    }));
+    wrap.appendChild(playerCard(them ? {
+      nick: them.nick,
+      tag: them.host ? "방장" : "도전자",
+      state: "them",
+      ready: true
+    } : {
+      nick: "상대를 기다리는 중",
+      tag: "",
+      state: "empty",
+      ready: false
+    }));
+  }
+
+  function playerCard(info) {
+    var card = document.createElement("div");
+    card.className = "lobby-player " + info.state;
+    card.innerHTML =
+      '<span class="lp-avatar" aria-hidden="true">' + (info.ready ? "🍿" : "＋") + "</span>" +
+      '<span class="lp-body"><span class="lp-name"></span><span class="lp-tag"></span></span>' +
+      '<span class="lp-dot" aria-hidden="true"></span>';
+    card.querySelector(".lp-name").textContent = info.nick;
+    card.querySelector(".lp-tag").textContent = info.tag;
+    return card;
+  }
+
+  function updateLobbyStatus() {
+    if (!roomSession) return;
+    var statusNode = el("lobby-status");
+    var ready = roomSession.players.filter(function (p) { return !p.self; }).length > 0;
+    if (roomSession.status !== "online") return;
+
+    if (run && run.kind === "room") return;
+    if (ready) {
+      statusNode.textContent = roomSession.isHost ? "준비됐어요. 대결 시작을 눌러주세요!" : "방장이 시작하길 기다리는 중…";
+      statusNode.classList.add("ready");
+    } else {
+      statusNode.textContent = roomSession.isHost ? "상대를 기다리는 중…" : "방장을 기다리는 중…";
+      statusNode.classList.remove("ready");
+    }
+    el("room-start").disabled = !(roomSession.isHost && ready);
+  }
+
+  function startRoomMatch() {
+    if (!roomSession || !roomSession.isHost) return;
+    var deck = buildDeck(state.roomMode, state.roomGenre);
+    var ids = deck.map(function (q) { return q.id; });
+    roomSession.net.broadcast("start", {
+      deck: ids,
+      mode: state.roomMode,
+      genre: state.roomGenre,
+      nick: roomSession.nick
+    });
+    beginRoomQuiz(deck, state.roomMode, state.roomGenre);
+  }
+
+  function beginRoomQuiz(deck, mode, genre) {
+    if (!roomSession) return;
+    roomSession.started = true;
+    roomSession.inGame = true;
+    startQuiz({
+      kind: "room",
+      mode: mode,
+      genre: genre,
+      deck: deck,
+      room: { code: roomSession.code }
+    });
+    el("vs-them-name").textContent = roomSession.opponent ? roomSession.opponent.nick : "상대";
+  }
+
+  function onRoomEvent(event, payload) {
+    if (!roomSession) return;
+
+    if (event === "start") {
+      if (roomSession.isHost) return;
+      var deck = (payload.deck || []).map(function (id) { return QMAP[id]; }).filter(Boolean);
+      if (!deck.length) return;
+      state.roomMode = payload.mode || state.roomMode;
+      state.roomGenre = payload.genre || state.roomGenre;
+      beginRoomQuiz(deck, payload.mode, payload.genre);
+      return;
+    }
+
+    if (event === "progress" || event === "finish") {
+      if (run && run.kind === "room") {
+        run.theirCorrect = Number(payload.correct) || 0;
+        if (event === "finish") {
+          run.theirDone = true;
+          run.theirScore = Number(payload.score) || 0;
+          run.theirSeconds = Number(payload.seconds) || 0;
+          run.theirNick = payload.nickname || (roomSession.opponent && roomSession.opponent.nick) || "상대";
+        }
+        updateLiveHud();
+        maybeFinishRoomResult();
+      }
+      return;
+    }
+
+    if (event === "leave") {
+      if (run && run.kind === "room") {
+        run.themLeft = true;
+        el("vs-note").textContent = "상대 나감";
+        if (run.finished) renderRoomResult(false);
+      }
+      return;
+    }
+
+    if (event === "lobby") {
+      roomSession.started = false;
+      roomSession.inGame = false;
+      run = null;
+      showScreen("screen-room");
+      updateLobbyStatus();
+      return;
+    }
+  }
+
+  function sendRoomProgress(done) {
+    if (!roomSession || !roomSession.net || !run) return;
+    roomSession.net.broadcast(done ? "finish" : "progress", {
+      nickname: roomSession.nick,
+      correct: correctCount(run.results),
+      score: run.score,
+      seconds: secondsOf(run.results),
+      idx: run.idx + 1
+    });
+  }
+
+  function finishRoom() {
+    var mine = correctCount(run.results);
+    var mySecs = secondsOf(run.results);
+    run.myCorrect = mine;
+    run.mySeconds = mySecs;
+    run.finished = true;
+    sendRoomProgress(true);
+    renderRoomResult(!run.theirDone);
+  }
+
+  /* 내가 끝난 뒤에만 결과 화면을 그린다 — 상대가 먼저 끝나도 내 문제를 계속 풀 수 있게 */
+  function maybeFinishRoomResult() {
+    if (!run || run.kind !== "room" || !run.finished) return;
+    if (!run.theirDone) return;
+    renderRoomResult(false);
+  }
+
+  function renderRoomResult(waiting) {
+    var mine = run.myCorrect != null ? run.myCorrect : correctCount(run.results);
+    var mySecs = run.mySeconds != null ? run.mySeconds : secondsOf(run.results);
+    var theirs = run.theirCorrect;
+    var theyDone = run.theirDone;
+    var left = run.themLeft;
+
+    var verdict = "draw";
+    var sub = "";
+    if (left) {
+      verdict = "win";
+      sub = "상대가 방을 떠나 기권승입니다";
+    } else if (!theyDone) {
+      verdict = "wait";
+      sub = waiting ? "상대가 아직 푸는 중이에요 · 결과는 상대가 끝나면 확정됩니다" : "";
+    } else if (mine > theirs) {
+      verdict = "win";
+      sub = (mine - theirs) + "문제 차이로 이겼습니다";
+    } else if (mine < theirs) {
+      verdict = "lose";
+      sub = (theirs - mine) + "문제 차이로 졌습니다";
+    } else if (mySecs + 0.05 < (run.theirSeconds || 0)) {
+      verdict = "win";
+      sub = "같은 점수, 더 빠른 기록으로 이겼습니다";
+    } else if (mySecs > (run.theirSeconds || 0) + 0.05) {
+      verdict = "lose";
+      sub = "같은 점수, 상대가 더 빨랐습니다";
+    } else {
+      verdict = "draw";
+      sub = "점수도 시간도 똑같습니다";
+    }
+
+    var verdictNode = el("rm-verdict");
+    if (verdict === "wait") {
+      verdictNode.textContent = "대기 중";
+      verdictNode.className = "vs-verdict wait";
+    } else {
+      verdictNode.textContent = verdict === "win" ? "승리!" : verdict === "lose" ? "패배" : "무승부";
+      verdictNode.className = "vs-verdict " + verdict;
+    }
+    el("rm-sub").textContent = sub;
+
+    el("rm-me-score").textContent = String(mine);
+    el("rm-me-meta").textContent = mine + "/" + run.deck.length + " · " + fmtSecs(mySecs);
+    el("rm-them-score").textContent = theyDone ? String(theirs) : "—";
+    el("rm-them-name").textContent = run.theirNick || (roomSession && roomSession.opponent ? roomSession.opponent.nick : "상대");
+    el("rm-them-meta").textContent = theyDone
+      ? theirs + "/" + run.deck.length + " · " + fmtSecs(run.theirSeconds || 0)
+      : (left ? "기권" : "아직 푸는 중");
+
+    renderReview(run.results, "rm-review", "rm-wrong");
+    showScreen("screen-room-result");
+  }
+
+  /* ───────── 🏆 전체 랭킹 ───────── */
+
+  function renderRankTabs() {
+    var solo = state.rankBoard === "solo";
+    el("rank-tab-solo").classList.toggle("active", solo);
+    el("rank-tab-sudden").classList.toggle("active", !solo);
+    el("rank-tab-solo").setAttribute("aria-selected", String(solo));
+    el("rank-tab-sudden").setAttribute("aria-selected", String(!solo));
+    el("rank-caption").textContent = solo
+      ? "점수 → 최고 연속 정답 → 빠른 시간 순 · 10문제 기준"
+      : "점수 → 최고 연속 정답 → 빠른 시간 순 · 틀릴 때까지";
+  }
+
+  function openRanking(boardName) {
+    if (boardName) state.rankBoard = boardName;
+    renderRankTabs();
+    showScreen("screen-rank");
+    loadRanking();
+  }
+
+  function loadRanking() {
+    var boardName = state.rankBoard;
+    el("rank-loading").hidden = false;
+    el("rank-list").innerHTML = "";
+    el("rank-empty").hidden = true;
+    el("rank-self").hidden = true;
+
+    if (!NET) {
+      el("rank-loading").textContent = "랭킹 서버를 불러오지 못했어요";
+      return;
+    }
+
+    NET.board(boardName, 20).then(function (res) {
+      el("rank-loading").hidden = true;
+      if (!res) return;
+      renderRankRows(res, boardName);
+    }).catch(function () {
+      el("rank-loading").textContent = "랭킹을 불러오지 못했어요 · 잠시 뒤 다시 열어 주세요";
+    });
+  }
+
+  function renderRankRows(res, boardName) {
+    var list = el("rank-list");
+    var rows = res.rows || [];
+    list.innerHTML = "";
+    if (!rows.length) {
+      el("rank-empty").hidden = false;
+    }
+    rows.forEach(function (row) {
+      var li = document.createElement("li");
+      li.className = "rank-row" + (row.rank <= 3 ? " top" + row.rank : "");
+      var medal = row.rank === 1 ? "🥇" : row.rank === 2 ? "🥈" : row.rank === 3 ? "🥉" : String(row.rank);
+      li.innerHTML =
+        '<span class="rr-pos">' + medal + "</span>" +
+        '<span class="rr-body"><span class="rr-name"></span><span class="rr-meta"></span></span>' +
+        '<span class="rr-score"><b>' + row.score + "</b><span>점</span></span>";
+      li.querySelector(".rr-name").textContent = row.nickname;
+      li.querySelector(".rr-meta").textContent = boardName === "sudden"
+        ? "최고 " + row.streak + "연속 · " + row.correct + "문제 정답 · " + fmtSecs(row.seconds)
+        : row.correct + "/" + row.total + " 정답 · " + fmtSecs(row.seconds);
+      list.appendChild(li);
+    });
+
+    var me = res.me;
+    var self = el("rank-self");
+    if (me) {
+      self.hidden = false;
+      el("rank-self-pos").textContent = me.rank + "위";
+      el("rank-self-name").textContent = me.nickname;
+      el("rank-self-meta").textContent = boardName === "sudden"
+        ? me.score + "점 · 최고 " + me.streak + "연속"
+        : me.score + "점 · " + me.correct + "/" + me.total;
+    } else {
+      self.hidden = true;
+    }
+  }
+
   /* ───────── 초기화 ───────── */
+
+  function quitQuiz() {
+    stopTimer();
+    if (run && run.kind === "room") {
+      leaveRoom(false);
+      showScreen("screen-home");
+      renderGenres();
+      return;
+    }
+    run = null;
+    showScreen("screen-home");
+    renderGenres();
+  }
 
   function bind() {
     el("hint-btn").addEventListener("click", showHint);
     el("next-btn").addEventListener("click", next);
-    el("quit").addEventListener("click", function () {
-      showScreen("screen-home");
-      renderGenres();
+    el("quit").addEventListener("click", quitQuiz);
+
+    el("retry").addEventListener("click", function () {
+      if (!lastResult) return;
+      startQuiz({
+        kind: lastResult.kind,
+        mode: lastResult.mode,
+        genre: lastResult.genre,
+        deck: buildDeck(lastResult.mode, lastResult.genre)
+      });
     });
-    el("retry").addEventListener("click", function () { startRound(state.genre); });
     el("home").addEventListener("click", function () {
+      run = null;
       showScreen("screen-home");
       renderGenres();
     });
+
     el("share").addEventListener("click", saveImage);
     el("share-send").addEventListener("click", sendShare);
+
     el("reset-stats").addEventListener("click", function () {
       if (window.confirm("저장된 최고 기록을 모두 지울까요?")) {
         saveStats({});
@@ -788,8 +1861,112 @@
       }
     });
 
+    el("rank-rename").addEventListener("click", function () {
+      var form = el("rank-rename-form");
+      form.hidden = !form.hidden;
+      if (!form.hidden) {
+        el("rank-name-input").value = state.nick;
+        el("rank-name-input").focus();
+      }
+    });
+    el("rank-rename-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var next = cleanNick(el("rank-name-input").value);
+      if (!next) return;
+      saveNick(next);
+      el("rank-rename-form").hidden = true;
+      el("rank-name").textContent = next;
+      if (run && run.rankEntry) {
+        run.rankEntry.nickname = next;
+        submitRank(run.rankEntry);
+      }
+    });
+
+    el("make-challenge").addEventListener("click", makeChallenge);
+    el("challenge-copy").addEventListener("click", function () { copyTo("challenge-url"); });
+    el("challenge-share").addEventListener("click", function () { shareFromUrl("challenge-url"); });
+    el("chv-copy").addEventListener("click", function () { copyTo("chv-url"); });
+    el("chv-share").addEventListener("click", function () { shareFromUrl("chv-url"); });
+
+    el("ch-accept").addEventListener("click", acceptChallenge);
+    el("chv-again").addEventListener("click", function () {
+      if (pendingChallenge) acceptChallenge();
+    });
+    el("chv-make").addEventListener("click", makeChallengeAgain);
+
+    /* 홈 진입 */
+    el("go-room").addEventListener("click", function () { openRoomEntry(); });
+    el("go-rank").addEventListener("click", function () { openRanking("solo"); });
+
+    /* 방 */
+    el("tab-create").addEventListener("click", function () { switchRoomTab("create"); });
+    el("tab-join").addEventListener("click", function () { switchRoomTab("join"); });
+    el("room-create").addEventListener("click", createRoom);
+    el("room-join").addEventListener("click", joinRoomInput);
+    el("room-code-input").addEventListener("input", function (e) {
+      var v = normalizeCode(e.target.value);
+      if (e.target.value !== v) e.target.value = v;
+    });
+    el("room-nick").addEventListener("change", function (e) {
+      var v = cleanNick(e.target.value);
+      if (v) saveNick(v);
+      e.target.value = v;
+    });
+
+    el("room-copy").addEventListener("click", copyInvite);
+    el("room-share").addEventListener("click", shareInvite);
+    el("room-start").addEventListener("click", startRoomMatch);
+    el("room-leave").addEventListener("click", function () {
+      leaveRoom(false);
+      showScreen("screen-home");
+      renderGenres();
+    });
+    el("room-exit").addEventListener("click", function () {
+      leaveRoom(false);
+      showScreen("screen-home");
+      renderGenres();
+    });
+
+    el("rm-again").addEventListener("click", function () {
+      if (!roomSession) { showScreen("screen-home"); return; }
+      roomSession.started = false;
+      roomSession.inGame = false;
+      run = null;
+      if (roomSession.net) roomSession.net.broadcast("lobby", { nickname: roomSession.nick });
+      showScreen("screen-room");
+      updateLobbyStatus();
+    });
+    el("rm-leave").addEventListener("click", function () {
+      leaveRoom(false);
+      showScreen("screen-home");
+      renderGenres();
+    });
+
+    /* 랭킹 */
+    el("rank-tab-solo").addEventListener("click", function () { state.rankBoard = "solo"; renderRankTabs(); loadRanking(); });
+    el("rank-tab-sudden").addEventListener("click", function () { state.rankBoard = "sudden"; renderRankTabs(); loadRanking(); });
+    el("rank-play").addEventListener("click", function () {
+      state.mode = state.rankBoard === "sudden" ? "sudden" : "quote";
+      renderModes();
+      renderGenres();
+      showScreen("screen-home");
+      startRound(state.genre);
+    });
+
+    /* 공통 뒤로 */
+    document.addEventListener("click", function (e) {
+      var btn = e.target.closest ? e.target.closest("[data-go]") : null;
+      if (!btn) return;
+      var target = btn.getAttribute("data-go");
+      if (target === "home") {
+        if (run) { stopTimer(); run = null; }
+        showScreen("screen-home");
+        renderGenres();
+      }
+    });
+
     document.addEventListener("keydown", function (e) {
-      if (!el("screen-quiz").classList.contains("active")) return;
+      if (!el("screen-quiz").classList.contains("active") || !run) return;
       if (e.key >= "1" && e.key <= "4") {
         var btns = el("options").querySelectorAll(".option");
         var i = Number(e.key) - 1;
@@ -798,14 +1975,71 @@
         next();
       }
     });
+
+    window.addEventListener("beforeunload", function () {
+      if (roomSession && roomSession.net) roomSession.net.close();
+    });
+  }
+
+  function inviteUrl() {
+    return location.origin + location.pathname + "?room=" + (roomSession ? roomSession.code : "");
+  }
+
+  function copyInvite() {
+    var url = inviteUrl();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        toast("초대 링크를 복사했어요. 친구에게 보내세요: " + url, "lobby-error");
+      }).catch(function () {
+        toast("복사가 막혔어요. 링크: " + url, "lobby-error");
+      });
+      return;
+    }
+    toast("링크: " + url, "lobby-error");
+  }
+
+  function shareInvite() {
+    var url = inviteUrl();
+    if (navigator.share) {
+      navigator.share({
+        title: "더코 실시간 대결",
+        text: "같은 10문제로 바로 겨뤄요! 방 코드 " + (roomSession ? roomSession.code : ""),
+        url: url
+      }).catch(function () { /* 취소 */ });
+      return;
+    }
+    copyInvite();
+  }
+
+  function routeFromUrl() {
+    var params = new URLSearchParams(location.search);
+    var code = params.get("c");
+    var challenge = params.get("challenge");
+    var room = params.get("room");
+
+    if (room) { openRoomEntry(room); return true; }
+    if (code) { loadChallengeCode(code); return true; }
+    if (challenge) {
+      try {
+        openChallenge(JSON.parse(fromBase64url(challenge)));
+      } catch (e) {
+        showScreen("screen-ch-intro");
+        el("ch-hint").textContent = "도전장 주소를 읽지 못했어요.";
+      }
+      return true;
+    }
+    return false;
   }
 
   function init() {
+    state.nick = loadNick();
     renderModes();
     renderGenres();
     renderTotalLine();
     bind();
     document.title = DATA.title + " — " + DATA.subtitle;
+    if (NET) NET.trackVisit();
+    routeFromUrl();
   }
 
   init();

@@ -1,0 +1,27 @@
+import { chromium } from '/workspace/reelpin-verify-v2.13/node_modules/playwright/index.mjs';
+const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const page = await ctx.newPage();
+const reqs = [];
+page.on('response', r => { if (/Paperlogy|jsdelivr/.test(r.url())) reqs.push(r.status() + ' ' + r.url().split('/').pop()); });
+await page.goto('http://127.0.0.1:8123/index.html', { waitUntil: 'networkidle' });
+await page.waitForTimeout(1500);
+const info = await page.evaluate(async () => {
+  await document.fonts.ready;
+  const check = document.fonts.check('700 16px Paperlogy');
+  const loaded = Array.from(document.fonts).filter(f => f.family.replace(/"/g,'') === 'Paperlogy').map(f => f.weight + ':' + f.status);
+  const span = document.createElement('span');
+  span.textContent = '아직 한 발 남았다';
+  span.style.cssText = 'position:absolute;font-size:20px;font-weight:400;white-space:nowrap';
+  document.body.appendChild(span);
+  span.style.fontFamily = 'Paperlogy';
+  const wP = span.getBoundingClientRect().width;
+  span.style.fontFamily = 'Georgia, serif';
+  const wG = span.getBoundingClientRect().width;
+  span.remove();
+  return { check, loaded, wP, wG, bodyFont: getComputedStyle(document.body).fontFamily };
+});
+console.log(info);
+console.log(reqs.slice(0, 12));
+await page.screenshot({ path: 'verify-shots/local-01-home.png', fullPage: true });
+await browser.close();
