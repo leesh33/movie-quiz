@@ -21,7 +21,8 @@
     maxCombo: 0,
     answered: false,
     hintUsed: false,
-    records: []
+    records: [],
+    lastResult: null
   };
 
   /* ───────── 저장소 ───────── */
@@ -396,6 +397,18 @@
       best.textContent = grade.line + " · 첫 기록 저장됨";
     }
 
+    state.lastResult = {
+      total: total,
+      correct: correct,
+      acc: acc,
+      score: state.score,
+      maxCombo: state.maxCombo,
+      grade: grade,
+      genre: state.genre,
+      mode: state.mode
+    };
+    renderShareCard(state.lastResult);
+
     var wrong = state.records.filter(function (r) { return !r.correct; });
     el("wrong-count").textContent = wrong.length ? wrong.length + "문제" : "없음";
 
@@ -436,32 +449,319 @@
     renderGenres();
   }
 
-  /* ───────── 공유 ───────── */
+  /* ───────── 결과 공유 카드 ───────── */
 
-  function shareResult() {
-    var total = state.deck.length;
-    var correct = state.records.filter(function (r) { return r.correct; }).length;
-    var acc = total ? Math.round(correct / total * 100) : 0;
-    var grade = gradeOf(total ? correct / total : 0);
-    var modeName = state.mode === "quote" ? "명대사" : state.mode === "scene" ? "명장면" : "혼합";
-    var text =
+  function modeLabel(mode) {
+    return mode === "quote" ? "명대사" : mode === "scene" ? "명장면" : "혼합";
+  }
+
+  function plainGrade(grade) {
+    /* 카드에서는 이모지를 빼고 칭호만 씁니다 */
+    return String(grade.title).replace(/^[\s\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]+/u, "");
+  }
+
+  function renderShareCard(r) {
+    if (!r) return;
+    el("sc-mode").textContent = genreName(r.genre) + " · " + modeLabel(r.mode);
+    el("sc-score").textContent = r.score;
+    el("sc-grade").textContent = r.grade.title;
+    el("sc-line").textContent = r.total + "문제 중 " + r.correct + "문제 정답";
+    el("sc-correct").textContent = r.correct + " / " + r.total;
+    el("sc-acc").textContent = r.acc + "%";
+    el("sc-combo").textContent = String(r.maxCombo);
+  }
+
+  function shareText(r) {
+    return (
       "더코 — 한국 영화 명대사·명장면 퀴즈\n" +
-      genreName(state.genre) + " · " + modeName + " " + total + "문제\n" +
-      state.score + "점 (" + correct + "/" + total + ") · " + grade.title + "\n" +
-      "너는 몇 점 나올까?";
-    var url = location.origin + location.pathname;
+      genreName(r.genre) + " · " + modeLabel(r.mode) + " " + r.total + "문제\n" +
+      r.score + "점 (" + r.correct + "/" + r.total + " · 정답률 " + r.acc + "%) · " + plainGrade(r.grade) + "\n" +
+      "너는 몇 점 나올까?"
+    );
+  }
 
-    if (navigator.share) {
-      navigator.share({ title: "더코", text: text, url: url }).catch(function () {});
-      return;
+  function shareUrl() {
+    return location.origin + location.pathname;
+  }
+
+  function roundRect(ctx, x, y, w, h, radius) {
+    var r = Math.min(radius, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /* 1080×1350 카드 이미지를 그립니다 */
+  function buildShareCanvas(r) {
+    var W = 1080, H = 1350, P = 88;
+    var canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    var ctx = canvas.getContext("2d");
+    var font = "-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif";
+
+    /* 배경 */
+    var bg = ctx.createLinearGradient(0, 0, W * 0.4, H);
+    bg.addColorStop(0, "#221e2e");
+    bg.addColorStop(0.52, "#0c0c13");
+    bg.addColorStop(1, "#15111b");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    var glow = ctx.createRadialGradient(W * 0.88, -40, 20, W * 0.88, -40, 660);
+    glow.addColorStop(0, "rgba(232, 200, 122, 0.22)");
+    glow.addColorStop(0.55, "rgba(232, 200, 122, 0.05)");
+    glow.addColorStop(1, "rgba(232, 200, 122, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    var warm = ctx.createRadialGradient(-60, H + 40, 20, -60, H + 40, 620);
+    warm.addColorStop(0, "rgba(196, 92, 60, 0.2)");
+    warm.addColorStop(1, "rgba(196, 92, 60, 0)");
+    ctx.fillStyle = warm;
+    ctx.fillRect(0, 0, W, H);
+
+    /* 테두리 */
+    ctx.strokeStyle = "rgba(232, 200, 122, 0.3)";
+    ctx.lineWidth = 2;
+    roundRect(ctx, 34, 34, W - 68, H - 68, 34);
+    ctx.stroke();
+
+    var topLine = ctx.createLinearGradient(0, 0, W, 0);
+    topLine.addColorStop(0, "rgba(232, 200, 122, 0)");
+    topLine.addColorStop(0.5, "rgba(232, 200, 122, 0.9)");
+    topLine.addColorStop(1, "rgba(232, 200, 122, 0)");
+    ctx.strokeStyle = topLine;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(34, 34);
+    ctx.lineTo(W - 34, 34);
+    ctx.stroke();
+
+    /* 브랜드 */
+    var GOLD = "#e8c87a";
+    var CREAM = "#f6efe2";
+    var MUTED = "#9a97a8";
+    var MUTED2 = "#6f6c7d";
+
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 3.5;
+    roundRect(ctx, P, P + 6, 58, 42, 9);
+    ctx.stroke();
+    ctx.fillStyle = GOLD;
+    ctx.beginPath();
+    ctx.moveTo(P + 23, P + 19);
+    ctx.lineTo(P + 39, P + 27);
+    ctx.lineTo(P + 23, P + 35);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = GOLD;
+    ctx.font = "800 30px " + font;
+    ctx.textBaseline = "middle";
+    ctx.fillText("THEKO", P + 76, P + 27);
+
+    /* 장르·모드 칩 */
+    var modeText = genreName(r.genre) + " · " + modeLabel(r.mode);
+    ctx.font = "500 24px " + font;
+    var chipW = ctx.measureText(modeText).width + 44;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, W - P - chipW, P + 6, chipW, 42, 21);
+    ctx.stroke();
+    ctx.fillStyle = MUTED;
+    ctx.textAlign = "center";
+    ctx.fillText(modeText, W - P - chipW / 2, P + 28);
+    ctx.textAlign = "left";
+
+    /* 카드 상단 여백: 옅은 워드마크와 한 줄 소개 */
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "rgba(232, 200, 122, 0.16)";
+    ctx.font = "800 118px " + font;
+    var mark = "THEKO";
+    var gap = 34;
+    var widths = mark.split("").map(function (ch) { return ctx.measureText(ch).width; });
+    var totalW = widths.reduce(function (a, b) { return a + b; }, 0) + gap * (mark.length - 1);
+    var mx = W / 2 - totalW / 2;
+    for (var mi = 0; mi < mark.length; mi++) {
+      ctx.textAlign = "left";
+      ctx.fillText(mark.charAt(mi), mx, 470);
+      mx += widths[mi] + gap;
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text + "\n" + url).then(function () {
-        var b = el("share");
-        var old = b.textContent;
-        b.textContent = "복사 완료 ✓";
-        setTimeout(function () { b.textContent = old; }, 1600);
-      }).catch(function () {});
+    ctx.textAlign = "center";
+    ctx.fillStyle = MUTED2;
+    ctx.font = "500 26px " + font;
+    ctx.fillText("한국 영화 명대사 · 명장면 퀴즈", W / 2, 552);
+    ctx.textAlign = "left";
+
+    /* 점수 */
+    var scoreGrad = ctx.createLinearGradient(0, 520, 0, 800);
+    scoreGrad.addColorStop(0, "#fff8e6");
+    scoreGrad.addColorStop(0.5, "#f0d79b");
+    scoreGrad.addColorStop(1, "#c9a34f");
+    ctx.fillStyle = scoreGrad;
+    ctx.font = "800 300px " + font;
+    ctx.textBaseline = "alphabetic";
+    var scoreText = String(r.score);
+    ctx.fillText(scoreText, P - 6, 790);
+
+    var scoreW = ctx.measureText(scoreText).width;
+    ctx.fillStyle = MUTED;
+    ctx.font = "500 40px " + font;
+    ctx.fillText("점", P + scoreW + 10, 786);
+
+    /* 칭호 */
+    ctx.fillStyle = CREAM;
+    ctx.font = "800 58px " + font;
+    ctx.fillText(plainGrade(r.grade), P, 872);
+
+    /* 한 줄 요약 */
+    ctx.fillStyle = MUTED;
+    ctx.font = "500 30px " + font;
+    ctx.fillText(r.total + "문제 중 " + r.correct + "문제 정답 · 정답률 " + r.acc + "%", P, 922);
+
+    /* 통계 */
+    ctx.strokeStyle = "rgba(232, 200, 122, 0.18)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(P, 986);
+    ctx.lineTo(W - P, 986);
+    ctx.stroke();
+
+    var stats = [
+      { label: "정답", value: r.correct + " / " + r.total },
+      { label: "정답률", value: r.acc + "%" },
+      { label: "최고 콤보", value: String(r.maxCombo) }
+    ];
+    var colW = (W - P * 2) / 3;
+    stats.forEach(function (s, i) {
+      var x = P + colW * i;
+      if (i > 0) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+        ctx.beginPath();
+        ctx.moveTo(x, 1010);
+        ctx.lineTo(x, 1096);
+        ctx.stroke();
+      }
+      ctx.fillStyle = MUTED2;
+      ctx.font = "500 24px " + font;
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(s.label, x + 22, 1036);
+      ctx.fillStyle = "#f2e7d2";
+      ctx.font = "700 34px " + font;
+      ctx.fillText(s.value, x + 22, 1082);
+    });
+
+    /* 푸터 */
+    ctx.setLineDash([10, 10]);
+    ctx.strokeStyle = "rgba(232, 200, 122, 0.24)";
+    ctx.beginPath();
+    ctx.moveTo(P, 1152);
+    ctx.lineTo(W - P, 1152);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = GOLD;
+    ctx.font = "700 32px " + font;
+    ctx.fillText("너는 몇 점 나올까?", P, 1216);
+    ctx.fillStyle = MUTED2;
+    ctx.font = "500 24px " + font;
+    ctx.textAlign = "right";
+    ctx.fillText("movie-quiz-bice.vercel.app", W - P, 1216);
+    ctx.textAlign = "left";
+
+    return canvas;
+  }
+
+  function showNote(msg) {
+    var n = el("share-note");
+    n.textContent = msg;
+    n.hidden = false;
+    clearTimeout(showNote.timer);
+    showNote.timer = setTimeout(function () { n.hidden = true; }, 4200);
+  }
+
+  function canvasBlob(canvas) {
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) {
+        if (blob) resolve(blob);
+        else reject(new Error("toBlob failed"));
+      }, "image/png");
+    });
+  }
+
+  function fileName(r) {
+    var d = new Date();
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    return "theko-" + r.score + "jeom-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".png";
+  }
+
+  function saveImage() {
+    var r = state.lastResult;
+    if (!r) return;
+    try {
+      var canvas = buildShareCanvas(r);
+      canvasBlob(canvas).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = fileName(r);
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        showNote("이미지를 저장했어요. 새 창이 열리면 이미지를 길게 눌러 '사진에 저장'을 눌러주세요.");
+      }).catch(function () {
+        showNote("이미지를 만들지 못했어요. 공유하기를 눌러보세요.");
+      });
+    } catch (e) {
+      showNote("이미지를 만들지 못했어요. 공유하기를 눌러보세요.");
+    }
+  }
+
+  function sendShare() {
+    var r = state.lastResult;
+    if (!r) return;
+    var text = shareText(r);
+    var url = shareUrl();
+
+    function copyFallback() {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text + "\n" + url).then(function () {
+          showNote("공유 문구와 주소를 복사했어요. 카톡에 붙여넣어 보세요.");
+        }).catch(function () {
+          showNote("복사가 막혀 있어요. 주소를 직접 적어 보내주세요: " + url);
+        });
+        return;
+      }
+      showNote("이 브라우저에서는 공유를 지원하지 않아요. 주소: " + url);
+    }
+
+    if (!navigator.share) { copyFallback(); return; }
+
+    try {
+      var canvas = buildShareCanvas(r);
+      canvasBlob(canvas).then(function (blob) {
+        var file = null;
+        try { file = new File([blob], fileName(r), { type: "image/png" }); } catch (e) { file = null; }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          return navigator.share({ files: [file], text: text + "\n" + url });
+        }
+        return navigator.share({ title: "더코", text: text, url: url });
+      }).catch(function () {
+        navigator.share({ title: "더코", text: text, url: url }).catch(copyFallback);
+      });
+    } catch (e) {
+      navigator.share({ title: "더코", text: text, url: url }).catch(copyFallback);
     }
   }
 
@@ -479,7 +779,8 @@
       showScreen("screen-home");
       renderGenres();
     });
-    el("share").addEventListener("click", shareResult);
+    el("share").addEventListener("click", saveImage);
+    el("share-send").addEventListener("click", sendShare);
     el("reset-stats").addEventListener("click", function () {
       if (window.confirm("저장된 최고 기록을 모두 지울까요?")) {
         saveStats({});
