@@ -114,11 +114,6 @@
       </div>
 
       <div id="options" class="options"></div>
-      <div id="feedback" class="feedback" hidden></div>
-    </div>
-
-    <div class="quiz-foot">
-      <button id="next-btn" class="primary" hidden>다음 문제 →</button>
     </div>
   </section>
 
@@ -408,6 +403,30 @@
   </section>
 
 </main>
+
+<!-- ───────── 해설 레이어 팝업 (가운데 · 5초 자동 넘김) ───────── -->
+<div id="reveal" class="reveal" hidden>
+  <div class="reveal-veil"></div>
+  <div class="reveal-card" id="reveal-card" role="dialog" aria-modal="true" aria-labelledby="rv-head" aria-describedby="rv-text">
+    <span class="rv-sheen" aria-hidden="true"></span>
+    <div class="rv-top">
+      <span class="rv-kicker">해설</span>
+      <span class="rv-auto" id="rv-auto">5초 후 자동 넘김</span>
+    </div>
+    <div class="rv-head ok" id="rv-head">⭕ 정답!</div>
+    <div class="rv-answer">
+      <p class="rv-film" id="rv-film"></p>
+      <p class="rv-meta" id="rv-meta"></p>
+    </div>
+    <p class="rv-text" id="rv-text"></p>
+    <div class="rv-extra" id="rv-extra" hidden></div>
+    <button type="button" id="rv-next" class="rv-next">
+      <span id="rv-next-label">다음 문제 →</span>
+      <span class="rv-count" id="rv-count">5초</span>
+    </button>
+    <i class="rv-progress" aria-hidden="true"><b id="rv-progress-fill"></b></i>
+  </div>
+</div>
 
 <script>
   // 화면 검증용 오류 수집기 (사용자 화면에는 보이지 않음)

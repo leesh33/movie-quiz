@@ -18,6 +18,7 @@
   var POINTS = 10;
   var SUDDEN_LIVES = 3;
   var SUDDEN_SECONDS = 15;
+  var REVEAL_SECONDS = 5;
 
   var MODES = [
     { id: "quote", emoji: "💬", name: "명대사", sub: "→ 영화", desc: "대사를 읽고 영화 맞히기" },
@@ -46,6 +47,11 @@
   var lastResult = null;     /* 결과 화면·공유 카드용 */
   var roomSession = null;    /* 실시간 방 세션 */
   var pendingChallenge = null;
+
+  var revealTimer = null;    /* 해설 팝업 자동 넘김 타이머 */
+  var revealEnd = 0;
+  var revealOpen = false;
+  var advancing = false;     /* 중복 점프 방지 */
 
   var QMAP = {};
   DATA.questions.forEach(function (q) { QMAP[q.id] = q; });
@@ -359,6 +365,8 @@
     var q = run.deck[run.idx];
     if (!q) return;
 
+    closeReveal();
+    advancing = false;
     run.answered = false;
     run.hintUsed = false;
     run.qStart = Date.now();
@@ -413,15 +421,6 @@
       b.addEventListener("click", function () { answer(i, b); });
       opts.appendChild(b);
     });
-
-    var fb = el("feedback");
-    fb.hidden = true;
-    fb.className = "feedback";
-    fb.innerHTML = "";
-
-    var nextBtn = el("next-btn");
-    nextBtn.hidden = true;
-    nextBtn.textContent = "다음 문제 →";
 
     el("q-vs").hidden = true;
     el("q-vs").textContent = "";
@@ -562,42 +561,124 @@
 
     run.results.push({ q: q, chosen: chosen, ok: ok, ms: ms, timeout: index < 0 });
 
-    var fb = el("feedback");
-    fb.className = "feedback " + (ok ? "ok" : "no");
-    fb.hidden = false;
-    var film = q.film + " (" + q.year + ")";
+    var film = q.type === "quote"
+      ? q.film + " (" + q.year + ")"
+      : "“" + q.answer + "” (" + q.year + ")";
     var meta = q.director + " 감독 · " + q.cast;
-    var head = ok ? "⭕ 정답!" : (index < 0 ? "⏱️ 시간 초과" : "❌ 아쉽네요");
-    var extra = "";
+    var head = ok ? "⭕ 정답!" : (index < 0 ? "⏰ 시간 초과" : "❌ 아쉽네요");
+    var tone = ok ? "ok" : (index < 0 ? "time" : "no");
+    var chips = [];
 
+    if (ok) chips.push('<span class="rv-chip gain">+' + POINTS + "점</span>");
+    if (run.combo >= 2) chips.push('<span class="rv-chip combo">🔥 ' + run.combo + "연속</span>");
     if (run.kind === "challenge" && run.challenge) {
       var theyOk = !!run.challenge.an[run.idx];
-      extra = '<p class="fb-vs ' + (theyOk ? "they-ok" : "they-no") + '">' +
-        escapeHtml(run.challenge.n) + " 도전자: " + (theyOk ? "정답" : "오답") + "</p>";
+      chips.push('<span class="rv-chip ' + (theyOk ? "they-ok" : "they-no") + '">' +
+        escapeHtml(run.challenge.n) + " 도전자 " + (theyOk ? "정답" : "오답") + "</span>");
     }
-    if (run.kind === "sudden" && !ok) {
-      extra = '<p class="fb-vs lives-left">남은 목숨 ' + run.lives + "개</p>";
+    if (run.kind === "sudden") {
+      chips.push('<span class="rv-chip' + (ok ? "" : " life-lost") + '">' +
+        (ok ? "❤️ 목숨 " : "💔 남은 목숨 ") + run.lives + "개</span>");
     }
-
-    fb.innerHTML =
-      '<div class="fb-head">' + head + "</div>" +
-      '<p class="fb-film">' + escapeHtml(film) + " <span>" + escapeHtml(meta) + "</span></p>" +
-      '<p class="fb-text">' + escapeHtml(q.explanation) + "</p>" + extra;
 
     var last = run.idx >= run.deck.length - 1;
     var dead = run.kind === "sudden" && run.lives <= 0;
-    var nextBtn = el("next-btn");
-    nextBtn.hidden = false;
-    nextBtn.textContent = (last || dead) ? "결과 보기 →" : "다음 문제 →";
 
     el("progress-fill").style.width = ((run.idx + 1) / run.deck.length * 100) + "%";
     updateLiveHud();
 
     if (run.kind === "room") sendRoomProgress(false);
+
+    openReveal({
+      head: head,
+      tone: tone,
+      film: film,
+      meta: meta,
+      text: q.explanation,
+      extra: chips.join(""),
+      nextLabel: (last || dead) ? "결과 보기 →" : "다음 문제 →"
+    });
+  }
+
+  /* ───────── 해설 레이어 팝업 (가운데 · 5초 자동 넘김) ───────── */
+
+  function isRevealOpen() { return revealOpen; }
+
+  function closeReveal() {
+    if (revealTimer) { clearInterval(revealTimer); revealTimer = null; }
+    revealOpen = false;
+    var node = el("reveal");
+    if (!node) return;
+    node.classList.remove("show");
+    node.hidden = true;
+  }
+
+  /* 타이머·버튼·뒤로가기가 겹쳐도 한 번만 넘어가도록 */
+  function dismissReveal() {
+    if (!revealOpen) return false;
+    closeReveal();
+    return true;
+  }
+
+  function paintRevealCountdown(left) {
+    var secs = Math.max(1, Math.ceil(left / 1000));
+    el("rv-count").textContent = secs + "초";
+    el("rv-auto").textContent = secs + "초 후 자동 넘김";
+    el("rv-progress-fill").style.width = (left / (REVEAL_SECONDS * 1000) * 100) + "%";
+  }
+
+  function tickReveal() {
+    if (!revealOpen) return;
+    var left = revealEnd - Date.now();
+    if (left <= 0) {
+      if (dismissReveal()) next();
+      return;
+    }
+    paintRevealCountdown(left);
+  }
+
+  function openReveal(info) {
+    closeReveal();
+
+    var head = el("rv-head");
+    head.textContent = info.head;
+    head.className = "rv-head " + info.tone;
+    el("rv-film").textContent = info.film;
+    el("rv-meta").textContent = info.meta;
+    el("rv-text").textContent = info.text;
+
+    var extra = el("rv-extra");
+    if (info.extra) {
+      extra.innerHTML = info.extra;
+      extra.hidden = false;
+    } else {
+      extra.innerHTML = "";
+      extra.hidden = true;
+    }
+
+    el("rv-next-label").textContent = info.nextLabel;
+    paintRevealCountdown(REVEAL_SECONDS * 1000);
+
+    var node = el("reveal");
+    node.hidden = false;
+    void node.offsetWidth;
+    node.classList.add("show");
+
+    revealOpen = true;
+    revealEnd = Date.now() + REVEAL_SECONDS * 1000;
+    revealTimer = setInterval(tickReveal, 100);
+
+    var btn = el("rv-next");
+    if (btn && btn.focus) {
+      try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); }
+    }
   }
 
   function next() {
-    if (!run || !run.answered) return;
+    if (!run || !run.answered || advancing) return;
+    advancing = true;
+    closeReveal();
+
     var dead = run.kind === "sudden" && run.lives <= 0;
     if (run.idx >= run.deck.length - 1 || dead) {
       finish();
@@ -627,9 +708,12 @@
 
   function finish() {
     stopTimer();
-    if (!run) return;
-    if (run.kind === "challenge") { finishChallenge(); return; }
-    if (run.kind === "room") { finishRoom(); return; }
+    closeReveal();
+    if (!run) { advancing = false; return; }
+    var kind = run.kind;
+    advancing = false;
+    if (kind === "challenge") { finishChallenge(); return; }
+    if (kind === "room") { finishRoom(); return; }
     finishSolo();
   }
 
@@ -1437,6 +1521,8 @@
   }
 
   function leaveRoom(silent) {
+    closeReveal();
+    advancing = false;
     if (roomSession && roomSession.net) {
       if (roomSession.inGame && !silent) {
         roomSession.net.broadcast("leave", { nickname: roomSession.nick });
@@ -1648,6 +1734,8 @@
     }
 
     if (event === "lobby") {
+      closeReveal();
+      advancing = false;
       roomSession.started = false;
       roomSession.inGame = false;
       run = null;
@@ -1820,6 +1908,8 @@
 
   function quitQuiz() {
     stopTimer();
+    closeReveal();
+    advancing = false;
     if (run && run.kind === "room") {
       leaveRoom(false);
       showScreen("screen-home");
@@ -1833,7 +1923,9 @@
 
   function bind() {
     el("hint-btn").addEventListener("click", showHint);
-    el("next-btn").addEventListener("click", next);
+    el("rv-next").addEventListener("click", function () {
+      if (dismissReveal()) next();
+    });
     el("quit").addEventListener("click", quitQuiz);
 
     el("retry").addEventListener("click", function () {
@@ -1959,6 +2051,8 @@
       if (!btn) return;
       var target = btn.getAttribute("data-go");
       if (target === "home") {
+        closeReveal();
+        advancing = false;
         if (run) { stopTimer(); run = null; }
         showScreen("screen-home");
         renderGenres();
@@ -1971,12 +2065,14 @@
         var btns = el("options").querySelectorAll(".option");
         var i = Number(e.key) - 1;
         if (btns[i] && !btns[i].disabled) btns[i].click();
-      } else if (e.key === "Enter" && !el("next-btn").hidden) {
-        next();
+      } else if (e.key === "Enter" && isRevealOpen()) {
+        e.preventDefault();
+        if (dismissReveal()) next();
       }
     });
 
     window.addEventListener("beforeunload", function () {
+      closeReveal();
       if (roomSession && roomSession.net) roomSession.net.close();
     });
   }

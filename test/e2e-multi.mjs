@@ -45,16 +45,22 @@ async function answerCurrent(page, correct) {
   const q = await currentQuestion(page);
   const idx = correct ? (q.index >= 0 ? q.index : 0) : (q.index === 0 ? 1 : 0);
   await page.locator('#options .option').nth(idx).click();
-  await page.waitForSelector('#next-btn:not([hidden])');
+  await page.waitForSelector('#reveal:not([hidden])');
   return q;
 }
 
-async function playRound(page, correctCount, total = 10) {
+async function advance(page) {
+  await page.locator('#rv-next').click();
+  await page.locator('#reveal').waitFor({ state: 'hidden' });
+}
+
+async function playRound(page, correctCount, total = 10, onPopup) {
   const ids = [];
   for (let i = 0; i < total; i++) {
     const q = await answerCurrent(page, i < correctCount);
     ids.push(q.id);
-    await page.locator('#next-btn').click();
+    if (onPopup) await onPopup(page, i);
+    await advance(page);
     await page.waitForTimeout(110);
   }
   return ids;
@@ -87,7 +93,9 @@ await B.locator('#ch-accept').click();
 await B.waitForSelector('#screen-quiz.active');
 await B.waitForTimeout(300);
 log('C4 vs bar:', (await B.locator('#vs-bar').innerText()).replace(/\n/g, ' '));
-const idsB = await playRound(B, 8);
+const idsB = await playRound(B, 8, 10, async (p, i) => {
+  if (i === 0) log('C4b 도전자 비교 뱃지:', await p.locator('#rv-extra').innerText());
+});
 await B.waitForSelector('#screen-ch-result.active');
 await B.waitForTimeout(600);
 log('C5 같은 문제/같은 순서:', JSON.stringify(idsA) === JSON.stringify(idsB));
@@ -138,10 +146,11 @@ for (let i = 0; i < 10; i++) {
   await answerCurrent(B, i < 6);
   const aQuiz = await A.locator('#screen-quiz.active').count();
   const bQuiz = await B.locator('#screen-quiz.active').count();
-  console.log('  step', i, 'aQuiz', aQuiz, 'bQuiz', bQuiz, 'A idx', await A.locator('#q-index').innerText(), 'B idx', await B.locator('#q-index').innerText());
+  console.log('  step', i, 'aQuiz', aQuiz, 'bQuiz', bQuiz, 'A idx', await A.locator('#q-index').innerText(), 'B idx', await B.locator('#q-index').innerText(),
+    '| A popup', await A.locator('#rv-head').innerText(), '| B popup', await B.locator('#rv-head').innerText());
   if (!aQuiz || !bQuiz) break;
-  await A.locator('#next-btn').click();
-  await B.locator('#next-btn').click();
+  await advance(A);
+  await advance(B);
   await A.waitForTimeout(160);
 }
 
@@ -175,7 +184,7 @@ await A.locator('#genre-list .genre').nth(1).click();
 await A.waitForSelector('#screen-quiz.active');
 for (let i = 0; i < 10; i++) {
   await answerCurrent(A, i < 8);
-  await A.locator('#next-btn').click();
+  await advance(A);
   await A.waitForTimeout(110);
 }
 await A.waitForSelector('#screen-result.active');
