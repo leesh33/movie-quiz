@@ -1,4 +1,4 @@
-/* 더코 — 한국 영화 명대사·명장면 퀴즈 (정적 웹 앱, 의존성 없음)
+/* 더코 — 한국·해외 영화 명대사·명장면 퀴즈 (정적 웹 앱, 의존성 없음)
  * ─────────────────────────────────────────────────────────
  *  · 일반 퀴즈 (명대사 · 명장면 · 혼합) 10문제
  *  · 🔥 서든데스 — 목숨 3개, 문제당 15초, 틀릴 때까지
@@ -284,7 +284,7 @@
     var q = pool("all", "quote").length;
     var s = pool("all", "scene").length;
     el("total-line").textContent =
-      "총 " + DATA.questions.length + "문제 · 명대사 " + q + " · 명장면 " + s + " (한국 영화)";
+      "총 " + DATA.questions.length + "문제 · 명대사 " + q + " · 명장면 " + s + " (한국·해외)";
   }
 
   /* ───────── 화면 전환 ───────── */
@@ -684,7 +684,7 @@
   /* ───────── 결과 (일반 · 서든데스) ───────── */
 
   function gradeOf(acc) {
-    if (acc === 1) return { title: "🏆 더코 마스터", line: "한국 영화로 밥 먹고 사는 사람" };
+    if (acc === 1) return { title: "🏆 더코 마스터", line: "영화로 밥 먹고 사는 사람" };
     if (acc >= 0.8) return { title: "🎬 시네필", line: "영화관 VIP석이 어울려요" };
     if (acc >= 0.6) return { title: "🍿 영화 덕후", line: "주말엔 무조건 영화관" };
     if (acc >= 0.4) return { title: "🎞️ 필름 수집가 지망생", line: "명작 리스트 하나 더 늘릴 때" };
@@ -899,7 +899,7 @@
 
   function shareText(r) {
     return (
-      "더코 — 한국 영화 명대사·명장면 퀴즈\n" +
+      "더코 — 한국·해외 영화 명대사·명장면 퀴즈\n" +
       genreName(r.genre) + " · " + modeLabel(r.mode) + "\n" +
       (r.kind === "sudden"
         ? r.score + "점 · 최고 " + r.streak + "연속 (" + r.correct + "문제 정답)"
@@ -1023,7 +1023,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = MUTED2;
     ctx.font = "500 26px " + font;
-    ctx.fillText("한국 영화 명대사 · 명장면 퀴즈", W / 2, 552);
+    ctx.fillText("한국·해외 영화 명대사 · 명장면 퀴즈", W / 2, 552);
     ctx.textAlign = "left";
 
     var scoreGrad = ctx.createLinearGradient(0, 520, 0, 800);

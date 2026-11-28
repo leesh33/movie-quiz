@@ -1,10 +1,10 @@
-/* 더코 — 한국 영화 명대사·명장면 퀴즈 문제 은행
- * 5개 장르 × (명대사 19 + 명장면 3) = 110문제
- * 모든 대사는 실제 한국 영화 대사입니다. (개봉연도·감독·주연은 힌트로 사용)
+/* 더코 — 한국·해외 영화 명대사·명장면 퀴즈 문제 은행
+ * 5개 장르 × 40문제 = 200문제 (명대사 170 + 명장면 30)
+ * 모든 대사는 실제 영화 대사입니다. (개봉연도·감독·주연은 힌트로 사용)
  */
 window.THEKO_DATA = {
   title: "더코",
-  subtitle: "한국 영화 명대사·명장면 퀴즈",
+  subtitle: "한국·해외 영화 명대사·명장면 퀴즈",
   genres: [
     { id: "all",   name: "전체",        emoji: "🎬", desc: "전 장르 랜덤" },
     { id: "crime", name: "범죄·느와르", emoji: "🕵️", desc: "피도 눈물도 없는 판" },
@@ -902,6 +902,736 @@ window.THEKO_DATA = {
       quote: "우리가 구덩이에 빠졌을 때, 우리가 해야 할 일은 구덩이를 더 파는 것이 아니라 그곳에서 얼른 빠져나오는 일이다.",
       options: ["메기", "다음 소희", "우리들", "찬실이는 복도 많지"],
       explanation: "구덩이에 빠진 사람들 곁에서 나오는 말. 상황을 더 나쁘게 만들지 말고 먼저 빠져나오자는 뜻으로, 이 영화의 시선을 대표합니다."
+    },
+
+    /* ───────── crime (신규) ───────── */
+    {
+      id: "crime-q20", genre: "crime", type: "quote",
+      film: "비열한 거리", year: 2006, director: "유하", cast: "조인성·천호진·남궁민",
+      quote: "세상에서 성공하려면 딱 두 가지만 알면 돼. 나한테 필요한 사람이 누구인지, 그 사람이 뭘 필요로 하는지.",
+      options: ["비열한 거리", "친구", "달콤한 인생", "범죄와의 전쟁: 나쁜놈들 전성시대"],
+      explanation: "조폭 2세에서 영화 제작자로 나서려는 병두(조인성)가 조직 선배에게 성공 공식을 설명하며 하는 말. 사람과 판을 읽는 법을 한 문장에 담았습니다."
+    },
+    {
+      id: "crime-q21", genre: "crime", type: "quote",
+      film: "짝패", year: 2006, director: "류승완", cast: "류승완·정두홍·이범수",
+      quote: "강한 놈이 오래 가는 게 아니라, 오래 가는 놈이 강한 거더라.",
+      options: ["짝패", "친구", "범죄도시", "투캅스"],
+      explanation: "어린 시절을 함께 보낸 두 친구가 형사와 조직원으로 갈라선 뒤, 오래 살아남은 쪽이 남기는 말. 류승완 감독이 직접 주연한 2006년 액션 느와르입니다."
+    },
+    {
+      id: "crime-q22", genre: "crime", type: "quote",
+      film: "마더", year: 2009, director: "봉준호", cast: "김혜자·원빈",
+      quote: "사실은, 우리 아들이 안 그랬거든요.",
+      options: ["마더", "살인의 추억", "곡성", "추격자"],
+      explanation: "아들을 지키기 위해 끝까지 달려온 어머니(김혜자)가 마지막에 털어놓는 말. 영화 전체를 뒤집는 한 문장으로 남습니다."
+    },
+    {
+      id: "crime-q23", genre: "crime", type: "quote",
+      film: "공공의 적", year: 2002, director: "강우석", cast: "설경구·강신일·이문식",
+      quote: "형이 돈이 없다 그래서 패고, 말 안 듣는다 그래서 패고, 어떤 새끼는 얼굴이 기분 나빠서 패고. 그렇게 맞은 애들이 4열 종대 앉아 번호로 연병장 두 바퀴다. 그러니까 조용히 씻고 가라.",
+      options: ["공공의 적", "범죄와의 전쟁: 나쁜놈들 전성시대", "부당거래", "베테랑"],
+      explanation: "강철중(설경구)이 자신의 처세를 검사에게 늘어놓는 장면. 마지막 '조용히 씻고 가라'까지 통째로 유행어가 됐습니다."
+    },
+    {
+      id: "crime-q24", genre: "crime", type: "quote",
+      film: "암수살인", year: 2018, director: "김태균", cast: "김윤석·주지훈",
+      quote: "세상에 나 혼자 바보 되면 그만 아닙니까.",
+      options: ["암수살인", "추격자", "살인의 추억", "화차"],
+      explanation: "검사가 '끝까지 틀리면 어떡하냐'고 묻자 김형민 형사(김윤석)가 답하는 말. 혼자만 바보가 되겠다는 각오로 사건을 파고듭니다."
+    },
+    {
+      id: "crime-q25", genre: "crime", type: "quote",
+      film: "화녀", year: 1971, director: "김기영", cast: "남궁원·윤여정·전계현",
+      quote: "31층? 떨어져 죽기 편하겠다.",
+      options: ["화녀", "하녀", "육체의 약속", "미워도 다시 한 번"],
+      explanation: "상경한 명자(윤여정)가 서울 한복판의 고층 빌딩을 올려다보며 던지는 말. 김기영 감독 특유의 서늘한 블랙코미디가 압축된 장면입니다."
+    },
+    {
+      id: "crime-q26", genre: "crime", type: "quote",
+      film: "칠수와 만수", year: 1988, director: "박광수", cast: "안성기·박중훈",
+      quote: "사람은 알고 보면 안 돼. 보고 알아야지.",
+      options: ["칠수와 만수", "비트", "초록물고기", "넘버3"],
+      explanation: "1980년대 서울의 밑바닥을 그린 박광수 감독의 영화. 사람을 겉으로 판단하지 말라는 이 한 줄이 작품의 태도를 대신합니다."
+    },
+    {
+      id: "crime-q27", genre: "crime", type: "quote",
+      film: "비밀은 없다", year: 2016, director: "이경미", cast: "손예진·김주혁",
+      quote: "멍청하다 그랬어요. 엄마는 멍청하다고… 그래서 지가 지켜줘야 된다 그랬어요.",
+      options: ["비밀은 없다", "밀양", "곡성", "다음 소희"],
+      explanation: "종건의 어머니가 아들을 두고 남긴 말. 아들을 감싸려는 마음과 죄책감이 겹쳐 읽히는 장면입니다."
+    },
+    {
+      id: "crime-q28", genre: "crime", type: "quote",
+      film: "파수꾼", year: 2011, director: "윤성현", cast: "이제훈·서준영·박정민",
+      quote: "처음부터 잘못된 거 없어. 처음부터 너만 없었으면 돼.",
+      options: ["파수꾼", "한공주", "우리들", "비트"],
+      explanation: "학교 폭력의 기억을 안고 흩어진 친구들 사이에서 터지는 말. 윤성현 감독의 첫 장편이자 이제훈의 스크린 데뷔작입니다."
+    },
+    {
+      id: "crime-q29", genre: "crime", type: "quote",
+      film: "남산의 부장들", year: 2020, director: "우민호", cast: "이병헌·이성민·곽도원",
+      quote: "각하, 정치를 좀 대국적으로 하십시오.",
+      options: ["남산의 부장들", "서울의 봄", "내부자들", "공작"],
+      explanation: "계엄령 논의가 오가는 회의에서 중앙정보부장 김규평(이병헌)이 대통령에게 던진 일갈. 개봉 뒤 유행어처럼 퍼졌습니다."
+    },
+    {
+      id: "crime-q31", genre: "crime", type: "quote",
+      film: "좋은 친구들", year: 1990, director: "마틴 스코세이지", cast: "레이 리오타·로버트 드 니로",
+      quote: "내가 기억하는 한, 나는 언제나 갱스터가 되고 싶었다.",
+      options: ["좋은 친구들", "대부", "카지노", "스카페이스"],
+      explanation: "헨리 힐(레이 리오타)의 첫 내레이션. \"As far back as I can remember, I always wanted to be a gangster.\" 갱스터 영화의 정문 같은 문장입니다."
+    },
+    {
+      id: "crime-q32", genre: "crime", type: "quote",
+      film: "펄프 픽션", year: 1994, director: "쿠엔틴 타란티노", cast: "존 트라볼타·사무엘 L. 잭슨",
+      quote: "의인의 길은 사방에서 사악한 자들의 이기심과 악의의 폭정에 둘러싸여 있느니라.",
+      options: ["펄프 픽션", "대부", "노인을 위한 나라는 없다", "세븐"],
+      explanation: "줄스(사무엘 L. 잭슨)가 총을 겨누기 전 외우는 에제키엘서 25장 17절. 이 구절 낭독이 영화의 간판 장면이 됐습니다."
+    },
+    {
+      id: "crime-q33", genre: "crime", type: "quote",
+      film: "세븐", year: 1995, director: "데이비드 핀처", cast: "브래드 피트·모건 프리먼",
+      quote: "저 상자 안에 뭐가 들어 있지?",
+      options: ["세븐", "양들의 침묵", "추격자", "살인의 추억"],
+      explanation: "마지막 사막 장면에서 밀스(브래드 피트)가 외치는 말. \"What's in the box?\" 그 자체로 영화사에 남은 문장입니다."
+    },
+    {
+      id: "crime-q34", genre: "crime", type: "quote",
+      film: "스카페이스", year: 1983, director: "브라이언 드 팔마", cast: "알 파치노·미셸 파이퍼",
+      quote: "내 작은 친구에게 인사하게!",
+      options: ["스카페이스", "대부", "좋은 친구들", "카지노"],
+      explanation: "토니 몬타나(알 파치노)가 기관총을 들고 외치는 \"Say hello to my little friend!\" 저택 습격 장면의 대표 대사입니다."
+    },
+    {
+      id: "crime-q35", genre: "crime", type: "quote",
+      film: "노인을 위한 나라는 없다", year: 2007, director: "코언 형제", cast: "하비에르 바르뎀·조시 브롤린",
+      quote: "동전을 던져 봐. 그냥 동전이야.",
+      options: ["노인을 위한 나라는 없다", "펄프 픽션", "세븐", "파고"],
+      explanation: "킬러 시거(하비에르 바르뎀)가 동전 하나로 상대의 목숨을 걸게 만드는 장면. \"Call it, friendo.\" 코언 형제 특유의 건조한 공포입니다."
+    },
+    {
+      id: "crime-s4", genre: "crime", type: "scene",
+      film: "대부", year: 1972, director: "프랜시스 포드 코폴라", cast: "말론 브란도·알 파치노",
+      image: "assets/scenes/crime-04.jpg",
+      answer: "거절할 수 없는 제안을 하겠네.",
+      options: [
+        "거절할 수 없는 제안을 하겠네.",
+        "내 작은 친구에게 인사하게!",
+        "동전을 던져 봐. 그냥 동전이야.",
+        "내가 기억하는 한, 나는 언제나 갱스터가 되고 싶었다."
+      ],
+      explanation: "비토 콜레오네(말론 브란도)가 '대부의 방식'으로 일을 처리하겠다고 말하는 장면. \"I'm gonna make him an offer he can't refuse.\""
+    },
+    {
+      id: "crime-s5", genre: "crime", type: "scene",
+      film: "무간도", year: 2002, director: "유위강·맥조휘", cast: "유덕화·양조위",
+      image: "assets/scenes/crime-05.jpg",
+      answer: "미안합니다, 저는 경찰입니다.",
+      options: [
+        "미안합니다, 저는 경찰입니다.",
+        "거절할 수 없는 제안을 하겠네.",
+        "의인의 길은 사방에서 사악한 자들의 이기심과 악의의 폭정에 둘러싸여 있느니라.",
+        "저 상자 안에 뭐가 들어 있지?"
+      ],
+      explanation: "잠입 경찰 진영인(양조위)이 마지막에 정체를 밝히는 장면. 홍콩 느와르의 정점으로 꼽히는 한 줄이며, 할리우드에서 《디파티드》로 리메이크됐습니다."
+    },
+    {
+      id: "crime-s6", genre: "crime", type: "scene",
+      film: "하녀", year: 1960, director: "김기영", cast: "이은심·김진규·주증녀",
+      image: "assets/scenes/crime-06.jpg",
+      answer: "이 집 남자는 애를 배게 하고, 이 집 여자는 애를 떼게 하고, 내 몸은 장난감처럼 뭘 해도 좋아요?",
+      options: [
+        "이 집 남자는 애를 배게 하고, 이 집 여자는 애를 떼게 하고, 내 몸은 장난감처럼 뭘 해도 좋아요?",
+        "31층? 떨어져 죽기 편하겠다.",
+        "사실은, 우리 아들이 안 그랬거든요.",
+        "강한 놈이 오래 가는 게 아니라, 오래 가는 놈이 강한 거더라."
+      ],
+      explanation: "김기영 감독의 1960년작. 상류층 집에 들어간 하녀의 눈으로 계급과 욕망을 드러낸 대사로, 한국영상자료원 「한국영화를 만든 대사 100」에 선정됐습니다."
+    },
+
+    /* ───────── comedy (신규) ───────── */
+    {
+      id: "comedy-q20", genre: "comedy", type: "quote",
+      film: "웰컴 투 동막골", year: 2005, director: "박광현", cast: "정재영·신하균·강혜정",
+      quote: "근데, 니 자들하고 친구나?",
+      options: ["웰컴 투 동막골", "말아톤", "과속스캔들", "극한직업"],
+      explanation: "동막골 처녀 여일(강혜정)이 낯선 군인들에게 덤덤하게 묻는 말. 강원도 사투리 유행어를 만든 장면입니다."
+    },
+    {
+      id: "comedy-q21", genre: "comedy", type: "quote",
+      film: "말아톤", year: 2005, director: "정윤철", cast: "조승우·김미숙",
+      quote: "초원이 다리는 백만불짜리 다리!",
+      options: ["말아톤", "7번방의 선물", "국가대표", "두사부일체"],
+      explanation: "자폐 청년 초원(조승우)이 어머니에게 배워 입버릇처럼 되뇌는 말. 2005년 상반기 최고 흥행작의 간판 대사가 됐습니다."
+    },
+    {
+      id: "comedy-q22", genre: "comedy", type: "quote",
+      film: "너는 내 운명", year: 2005, director: "박진표", cast: "황정민·전도연",
+      quote: "어차피 죽을 거면 나 은하랑 살다 죽을래!",
+      options: ["너는 내 운명", "파이란", "8월의 크리스마스", "우리들의 행복한 시간"],
+      explanation: "시골 총각 석중(황정민)이 에이즈에 걸린 은하(전도연)를 택하며 내뱉는 말. 예고편만으로도 화제가 된 장면입니다."
+    },
+    {
+      id: "comedy-q23", genre: "comedy", type: "quote",
+      film: "광식이 동생 광태", year: 2005, director: "김현석", cast: "김주혁·이요원·봉태규",
+      quote: "여자는 짐작만으로 움직이지 않아요.",
+      options: ["광식이 동생 광태", "내 아내의 모든 것", "건축학개론", "엽기적인 그녀"],
+      explanation: "7년을 만난 윤경(이요원)이 우물쭈물하는 광식에게 던지는 말. 김현석 감독 특유의 말맛이 살아 있는 장면입니다."
+    },
+    {
+      id: "comedy-q24", genre: "comedy", type: "quote",
+      film: "소공녀", year: 2018, director: "전고운", cast: "이솔희·안재홍",
+      quote: "봄에 하자.",
+      options: ["소공녀", "찬실이는 복도 많지", "카트", "우리들"],
+      explanation: "집을 떠나 소소한 것들을 지키기로 한 미소(이솔희)의 대답. 미루는 듯하면서도 자기 삶을 고르는 말로 읽힙니다."
+    },
+    {
+      id: "comedy-q25", genre: "comedy", type: "quote",
+      film: "김씨 표류기", year: 2009, director: "이해준", cast: "정재영·정려원",
+      quote: "HELP가 HELLO가 되었습니다.",
+      options: ["김씨 표류기", "파이란", "소공녀", "럭키"],
+      explanation: "한강 밤섬에 갇힌 김씨(정재영)가 모래 위에 남긴 글자. 도움을 청하던 말이 인사가 되는 순간입니다."
+    },
+    {
+      id: "comedy-q26", genre: "comedy", type: "quote",
+      film: "지구를 지켜라!", year: 2003, director: "장준환", cast: "신하균·백윤식",
+      quote: "여기 들어 있는 말레인산클로로페니라민이 몸속에 침투하게 되면 저놈들 신경 전달 물질인 트란스크리산테메이트에 협착하게 되고, 트란스크리산테메이트는 트랄트린과 메쓰메트린, 이 두 가지 물질로 파괴되거든. 그럼, 저놈은 아무런 힘도 못 쓰게 되는 거지.",
+      options: ["지구를 지켜라!", "괴물", "투명인간 최장수", "시실리 2km"],
+      explanation: "병원에 갇힌 강만식(신하균)이 외계인이라 믿는 이에게 지구 방어법을 설명하는 장면. 장준환 감독의 컬트 코미디를 상징하는 긴 사설입니다."
+    },
+    {
+      id: "comedy-q27", genre: "comedy", type: "quote",
+      film: "스물", year: 2015, director: "이병헌", cast: "김우빈·이준호·강하늘",
+      quote: "영화 하지 마. 힘들어 어려워. 모델도 하지 마. 그것도 힘들어. 그냥 할 수 있으면 재벌 같은 거 해. 재벌.",
+      options: ["스물", "건축학개론", "써니", "청년경찰"],
+      explanation: "스무 살 친구들의 장래를 걱정하며 늘어놓는 조언. 현실적인 훈수로 객석을 웃긴 장면입니다."
+    },
+    {
+      id: "comedy-q28", genre: "comedy", type: "quote",
+      film: "장수상회", year: 2015, director: "강제규", cast: "박근형·윤여정",
+      quote: "제 이름은 금님이에요. 임금님!",
+      options: ["장수상회", "그대를 사랑합니다", "말아톤", "국제시장"],
+      explanation: "금님(윤여정)이 성칠(박근형)에게 이름을 알려주는 장면. '절대 안 잊어버릴게요'라는 답이 이어지며 두 사람의 관계가 시작됩니다."
+    },
+    {
+      id: "comedy-q29", genre: "comedy", type: "quote",
+      film: "고교얄개", year: 1977, director: "석래명", cast: "이승현·정윤희·하명중",
+      quote: "아기다리 고기다리 던데이트!",
+      options: ["고교얄개", "영구와 땡칠이", "두사부일체", "말죽거리 잔혹사"],
+      explanation: "1977년 개봉한 청춘 코미디의 간판 대사. 말썽꾸러기 고교생 나두수(이승현)의 능청스러운 말버릇이 전국으로 퍼졌습니다."
+    },
+    {
+      id: "comedy-q30", genre: "comedy", type: "quote",
+      film: "천하장사 마돈나", year: 2006, director: "이해영·이해준", cast: "류덕환·백윤식·김윤석",
+      quote: "알아. 분명히 나, 아주 못생긴 여자가 될 거야.",
+      options: ["천하장사 마돈나", "미쓰 홍당무", "써니", "우리들"],
+      explanation: "여자가 되고 싶은 씨름 소년 동구(류덕환)의 다짐. 이해영·이해준 감독의 데뷔작으로, 류덕환이 이 작품으로 신인상을 휩쓸었습니다."
+    },
+    {
+      id: "comedy-q31", genre: "comedy", type: "quote",
+      film: "빽 투 더 퓨처", year: 1985, director: "로버트 저메키스", cast: "마이클 J. 폭스·크리스토퍼 로이드",
+      quote: "1.21기가와트!",
+      options: ["빽 투 더 퓨처", "E.T.", "터미네이터 2", "쥬라기 공원"],
+      explanation: "시간 이동 장치에 필요한 전력을 외치는 닥 브라운 박사(크리스토퍼 로이드)의 대사. 1985년 영화의 상징이 됐습니다."
+    },
+    {
+      id: "comedy-q32", genre: "comedy", type: "quote",
+      film: "슈렉", year: 2001, director: "앤드루 애덤슨·빅키 젠슨", cast: "마이크 마이어스·에디 머피",
+      quote: "오우거는 양파 같아. 겹겹이 층이 있지.",
+      options: ["슈렉", "토이 스토리", "몬스터 주식회사", "아이스 에이지"],
+      explanation: "슈렉이 자신을 설명하며 하는 말. '양파'와 '케이크'를 두고 당나귀와 주고받는 장면이 유명합니다."
+    },
+    {
+      id: "comedy-q33", genre: "comedy", type: "quote",
+      film: "토이 스토리", year: 1995, director: "존 라세터", cast: "톰 행크스·팀 앨런",
+      quote: "무한한 우주로!",
+      options: ["토이 스토리", "슈렉", "인크레더블", "라따뚜이"],
+      explanation: "버즈 라이트이어의 대사 \"To infinity and beyond!\" 1995년 첫 장편 3D 애니메이션의 간판 문장입니다."
+    },
+    {
+      id: "comedy-q34", genre: "comedy", type: "quote",
+      film: "그린 북", year: 2018, director: "피터 패럴리", cast: "비고 모텐슨·마허샬라 알리",
+      quote: "재능만으로는 부족해. 사람의 마음을 바꾸려면 용기가 필요하지.",
+      options: ["그린 북", "포레스트 검프", "인생은 아름다워", "위대한 쇼맨"],
+      explanation: "토니(비고 모텐슨)가 아내에게 보내는 편지에 옮겨지는 말. \"Genius is not enough; it takes courage to change people's hearts.\""
+    },
+    {
+      id: "comedy-s4", genre: "comedy", type: "scene",
+      film: "과속스캔들", year: 2008, director: "강형철", cast: "차태현·박보영·왕석현",
+      image: "assets/scenes/comedy-04.jpg",
+      answer: "내가 뭘 그렇게 잘못했는데?! 여기 있는 내 눈, 이거 코, 이거 다 아버지가 만든 거잖아!",
+      options: [
+        "내가 뭘 그렇게 잘못했는데?! 여기 있는 내 눈, 이거 코, 이거 다 아버지가 만든 거잖아!",
+        "제 이름은 금님이에요. 임금님!",
+        "봄에 하자.",
+        "아기다리 고기다리 던데이트!"
+      ],
+      explanation: "라디오 DJ 남현수(차태현)에게 딸 정남(박보영)이 그동안의 서운함을 쏟아내는 장면. 박보영의 이 울먹이는 대사가 2008년 최고의 명장면으로 꼽혔습니다."
+    },
+    {
+      id: "comedy-s5", genre: "comedy", type: "scene",
+      film: "해운대", year: 2009, director: "윤제균", cast: "설경구·하지원·박중훈",
+      image: "assets/scenes/comedy-05.jpg",
+      answer: "내가 니 아빠다!",
+      options: [
+        "내가 니 아빠다!",
+        "어차피 죽을 거면 나 은하랑 살다 죽을래!",
+        "1.21기가와트!",
+        "무한한 우주로!"
+      ],
+      explanation: "쓰나미가 덮친 해운대에서 만식(박중훈)이 딸을 찾으며 외치는 장면. 재난의 긴박함 속에 터진 이 한마디가 웃음과 울림을 동시에 만들었습니다."
+    },
+    {
+      id: "comedy-s6", genre: "comedy", type: "scene",
+      film: "두사부일체", year: 2001, director: "윤제균", cast: "정준호·정웅인·정운택",
+      image: "assets/scenes/comedy-06.jpg",
+      answer: "어디 새로 나온 술이냐?",
+      options: [
+        "어디 새로 나온 술이냐?",
+        "그냥 할 수 있으면 재벌 같은 거 해. 재벌.",
+        "오우거는 양파 같아. 겹겹이 층이 있지.",
+        "영화 하지 마. 힘들어 어려워."
+      ],
+      explanation: "조직 두목 두식(정준호)이 학교에 들어가 겪는 해프닝. 시인 '윤동주'를 술 이름으로 알아듣는 장면으로, 2001년 조폭 코미디 붐을 연 작품입니다."
+    },
+
+    /* ───────── romance (신규) ───────── */
+    {
+      id: "romance-q20", genre: "romance", type: "quote",
+      film: "접속", year: 1997, director: "장윤현", cast: "한석규·전도연",
+      quote: "만나야 될 사람은 반드시 만난다고 들었어요. 전 그걸 믿어요.",
+      options: ["접속", "동감", "파이란", "김종욱 찾기"],
+      explanation: "PC통신 채팅으로 만난 두 사람(한석규·전도연)의 이야기. 1997년, 온라인 인연을 정면으로 다룬 한국영화의 초입에 선 작품입니다."
+    },
+    {
+      id: "romance-q21", genre: "romance", type: "quote",
+      film: "번지점프를 하다", year: 2001, director: "김대승", cast: "이병헌·이은주",
+      quote: "태희야. 왜 어째서 넌 날 조금도 기억하지 못하니?",
+      options: ["번지점프를 하다", "동감", "클래식", "우리들의 행복한 시간"],
+      explanation: "1983년의 첫사랑 태희(이은주)를 17년 뒤 다시 만난 인우(이병헌)의 절규. 쇼스타코비치 왈츠가 흐르는 장면으로 기억됩니다."
+    },
+    {
+      id: "romance-q22", genre: "romance", type: "quote",
+      film: "고래사냥", year: 1984, director: "배창호", cast: "김수철·이보희",
+      quote: "고래는 내 마음속에 있었어요.",
+      options: ["고래사냥", "깊고 푸른 밤", "기쁜 우리 젊은 날", "바보들의 행진"],
+      explanation: "배창호 감독의 1984년 영화. 고래를 찾아 나선 청춘들의 헛된 꿈과 낭만을 한 줄로 남긴 대사입니다."
+    },
+    {
+      id: "romance-q23", genre: "romance", type: "quote",
+      film: "이장호의 외인구단", year: 1986, director: "이장호", cast: "안성기·최재성·이보희",
+      quote: "난 니가 기뻐하는 일이라면 무엇이든지 한다.",
+      options: ["이장호의 외인구단", "비트", "동감", "엽기적인 그녀"],
+      explanation: "1986년 개봉한 청춘 야구 영화의 대표 대사. 1980년대 청춘 영화의 말투를 그대로 보여줍니다."
+    },
+    {
+      id: "romance-q24", genre: "romance", type: "quote",
+      film: "러브픽션", year: 2012, director: "전계수", cast: "하정우·공효진",
+      quote: "우린 모두 연애라는 정글 속에서 수많은 시행착오를 겪으며 가까스로 생존방식을 체득한 원숭이들일 뿐이야.",
+      options: ["러브픽션", "가장 보통의 연애", "내 아내의 모든 것", "건축학개론"],
+      explanation: "작가 주월(하정우)의 연애론. 전계수 감독 특유의 비유가 빛나는 독백입니다."
+    },
+    {
+      id: "romance-q25", genre: "romance", type: "quote",
+      film: "나의 사랑 나의 신부", year: 2014, director: "임찬상", cast: "조정석·신민아",
+      quote: "외롭다는 말이었어. 사람이 집에 혼자 있고 그런 게 외로운 게 아니야. 같이 있는데 진짜 외로운 게… 그게 얼마나 무서운지 알아?",
+      options: ["나의 사랑 나의 신부", "가장 보통의 연애", "연애의 온도", "우리들의 행복한 시간"],
+      explanation: "신혼의 서로 다른 온도를 겪는 부부(조정석·신민아)의 장면. 1990년대 영화를 2014년에 다시 만든 리메이크작입니다."
+    },
+    {
+      id: "romance-q26", genre: "romance", type: "quote",
+      film: "싸이보그지만 괜찮아", year: 2006, director: "박찬욱", cast: "임수정·정지훈",
+      quote: "희망을 버려. 그리고 힘내.",
+      options: ["싸이보그지만 괜찮아", "미쓰 홍당무", "가족의 탄생", "우리들"],
+      explanation: "자신을 사이보그라 믿는 영원(임수정)에게 건네는 한마디. 박찬욱 감독의 2006년 작으로, 「한국영화를 만든 대사 100」에 뽑혔습니다."
+    },
+    {
+      id: "romance-q27", genre: "romance", type: "quote",
+      film: "약속", year: 1998, director: "김유진", cast: "박신양·전도연",
+      quote: "당신께서 저한테 내 죄가 뭐냐고 물으신다면, 이 여자를 만나고, 사랑하고, 혼자 남겨두고 떠난다는 것이 가장 큰 죄일 것입니다.",
+      options: ["약속", "8월의 크리스마스", "번지점프를 하다", "파이란"],
+      explanation: "조직 보스 상두(박신양)가 사랑하는 여자(전도연)와 셀프 웨딩을 올리며 남기는 독백. 1998년 흥행 1위작입니다."
+    },
+    {
+      id: "romance-q28", genre: "romance", type: "quote",
+      film: "가장 보통의 연애", year: 2019, director: "김한결", cast: "김래원·공효진",
+      quote: "남자랑 여자랑 같니?",
+      options: ["가장 보통의 연애", "연애의 온도", "러브픽션", "내 아내의 모든 것"],
+      explanation: "같은 회사에서 다시 만난 선영(공효진)과 재훈(김래원)의 티격태격. 2019년 현실 연애담의 대표작입니다."
+    },
+    {
+      id: "romance-q29", genre: "romance", type: "quote",
+      film: "사랑방 손님과 어머니", year: 1961, director: "신상옥", cast: "최은희·김진규",
+      quote: "선생님, 메마른 나무에 불을 지르지 마세요. 걷잡을 수 없이 타는 날에는 어떻게 되겠어요.",
+      options: ["사랑방 손님과 어머니", "별들의 고향", "봄날은 간다", "미술관 옆 동물원"],
+      explanation: "신상옥 감독의 1961년작. 주요섭의 원작 소설을 영화화한 작품으로, 절제된 한국 멜로의 원형으로 꼽힙니다."
+    },
+    {
+      id: "romance-q30", genre: "romance", type: "quote",
+      film: "행복", year: 2007, director: "허진호", cast: "황정민·임수정",
+      quote: "어떻게 될지도 모르는 앞날을 지금부터 걱정해? 오늘 하루 잘 살면 그걸로 됐지.",
+      options: ["행복", "우리들의 행복한 시간", "8월의 크리스마스", "파이란"],
+      explanation: "허진호 감독의 2007년 영화. 요양원에서 만난 두 사람(황정민·임수정)의 사랑을 담담하게 받쳐주는 대사입니다."
+    },
+    {
+      id: "romance-q31", genre: "romance", type: "quote",
+      film: "카사블랑카", year: 1942, director: "마이클 커티즈", cast: "험프리 보가트·잉그리드 버그만",
+      quote: "온 세상 온갖 술집 중에 하필 내 술집에 들어오다니.",
+      options: ["카사블랑카", "로마의 휴일", "노팅힐", "러브 액츄얼리"],
+      explanation: "릭(험프리 보가트)의 독백 \"Of all the gin joints in all the towns in all the world, she walks into mine.\" 1942년작이지만 지금도 멜로의 기준으로 불립니다."
+    },
+    {
+      id: "romance-q32", genre: "romance", type: "quote",
+      film: "노팅힐", year: 1999, director: "로저 미첼", cast: "휴 그랜트·줄리아 로버츠",
+      quote: "나도 그저 한 여자일 뿐이에요. 한 남자 앞에 서서 사랑해 달라고 부탁하고 있는.",
+      options: ["노팅힐", "러브 액츄얼리", "카사블랑카", "노트북"],
+      explanation: "안나 스콧(줄리아 로버츠)의 고백. \"I'm also just a girl, standing in front of a boy, asking him to love her.\""
+    },
+    {
+      id: "romance-q33", genre: "romance", type: "quote",
+      film: "러브 액츄얼리", year: 2003, director: "리처드 커티스", cast: "휴 그랜트·키이라 나이틀리",
+      quote: "나에게 넌 완벽해.",
+      options: ["러브 액츄얼리", "노팅힐", "노트북", "비포 선라이즈"],
+      explanation: "말 대신 카드로 마음을 전하는 장면의 마지막 문장. \"To me, you are perfect.\""
+    },
+    {
+      id: "romance-q34", genre: "romance", type: "quote",
+      film: "노트북", year: 2004, director: "닉 카사베츠", cast: "라이언 고슬링·레이첼 맥아담스",
+      quote: "네가 새라면, 나도 새야.",
+      options: ["노트북", "러브 액츄얼리", "노팅힐", "타이타닉"],
+      explanation: "노아(라이언 고슬링)가 앨리에게 건네는 말. \"If you're a bird, I'm a bird.\""
+    },
+    {
+      id: "romance-s4", genre: "romance", type: "scene",
+      film: "타이타닉", year: 1997, director: "제임스 카메론", cast: "레오나르도 디카프리오·케이트 윈슬렛",
+      image: "assets/scenes/romance-04.jpg",
+      answer: "나는 세상의 왕이야!",
+      options: [
+        "나는 세상의 왕이야!",
+        "숟가락은 없다.",
+        "네가 새라면, 나도 새야.",
+        "포스가 함께하길."
+      ],
+      explanation: "뱃머리에 서서 잭(레오나르도 디카프리오)이 외치는 말. \"I'm the king of the world!\""
+    },
+    {
+      id: "romance-s5", genre: "romance", type: "scene",
+      film: "러브레터", year: 1995, director: "이와이 슌지", cast: "나카야마 미호·도요카와 에츠시",
+      image: "assets/scenes/romance-05.jpg",
+      answer: "잘 지내나요? 나는 잘 지내고 있습니다.",
+      options: [
+        "잘 지내나요? 나는 잘 지내고 있습니다.",
+        "나에게 넌 완벽해.",
+        "온 세상 온갖 술집 중에 하필 내 술집에 들어오다니.",
+        "고래는 내 마음속에 있었어요."
+      ],
+      explanation: "이와이 슌지 감독의 1995년작. 눈 덮인 오타루를 배경으로 편지가 오가는 장면이 한 시대의 로맨스를 만들었습니다."
+    },
+    {
+      id: "romance-s6", genre: "romance", type: "scene",
+      film: "별들의 고향", year: 1974, director: "이장호", cast: "신성일·안인숙",
+      image: "assets/scenes/romance-06.jpg",
+      answer: "오랜만에 같이 누워보는군.",
+      options: [
+        "오랜만에 같이 누워보는군.",
+        "사람은 알고 보면 안 돼. 보고 알아야지.",
+        "봄에 하자.",
+        "만나야 될 사람은 반드시 만난다고 들었어요."
+      ],
+      explanation: "이장호 감독의 1974년 영화. 최인호 원작으로, 신성일과 안인숙이 주연한 1970년대 멜로의 정점으로 꼽힙니다."
+    },
+
+    /* ───────── action (신규) ───────── */
+    {
+      id: "action-q20", genre: "action", type: "quote",
+      film: "도둑들", year: 2012, director: "최동훈", cast: "김윤석·김혜수·이정재",
+      quote: "도둑이 왜 가난한지 아니? 비싼 것 훔쳐 싸게 팔잖아.",
+      options: ["도둑들", "신세계", "타짜", "범죄도시2"],
+      explanation: "펩시(김혜수)의 쓴소리. 최동훈 감독의 2012년 영화로, 개봉 당시 1,300만 관객을 넘긴 한국형 앙상블 범죄극입니다."
+    },
+    {
+      id: "action-q21", genre: "action", type: "quote",
+      film: "모가디슈", year: 2021, director: "류승완", cast: "김윤석·조인성·허준호",
+      quote: "살아보니 진실이 두 개 있습니다.",
+      options: ["모가디슈", "공작", "강철비", "베를린"],
+      explanation: "소말리아 내전에서 남북 공관원이 함께 탈출하는 이야기. 류승완 감독이 이 대사를 작품의 핵심으로 꼽았습니다."
+    },
+    {
+      id: "action-q22", genre: "action", type: "quote",
+      film: "신의 한 수: 귀수편", year: 2019, director: "리건", cast: "권상우·김희원·허성태",
+      quote: "너한테 세상은 둘 중에 하나야. 놀이터가 되든가, 생지옥이 되든가.",
+      options: ["신의 한 수: 귀수편", "신의 한 수", "타짜", "범죄도시"],
+      explanation: "귀수에게 바둑과 세상을 가르친 스승의 말. 예고편에도 쓰인 시리즈 대표 대사입니다."
+    },
+    {
+      id: "action-q23", genre: "action", type: "quote",
+      film: "복수는 나의 것", year: 2002, director: "박찬욱", cast: "송강호·신하균",
+      quote: "너 착한 놈인 거 안다. 그러니까, 내가 너 죽이는 거 이해하지? 응, 그렇지?",
+      options: ["복수는 나의 것", "친절한 금자씨", "올드보이", "추격자"],
+      explanation: "박찬욱 감독의 2002년 영화. 복수 3부작의 첫 작품으로, 신하균과 송강호가 맞서는 장면의 대사입니다."
+    },
+    {
+      id: "action-q24", genre: "action", type: "quote",
+      film: "끝까지 간다", year: 2014, director: "김성훈", cast: "이선균·조진웅",
+      quote: "니가 내 전화를 씹어?",
+      options: ["끝까지 간다", "추격자", "베를린", "범죄도시"],
+      explanation: "조진웅이 연기한 박창민의 첫 등장 장면에서 나오는 말. 전화 한 통으로 시작된 꼬임이 영화 전체를 끌고 갑니다."
+    },
+    {
+      id: "action-q25", genre: "action", type: "quote",
+      film: "다크 나이트", year: 2008, director: "크리스토퍼 놀란", cast: "크리스천 베일·히스 레저",
+      quote: "왜 이렇게 심각해?",
+      options: ["다크 나이트", "조커", "터미네이터 2", "매트릭스"],
+      explanation: "조커(히스 레저)의 대표 대사. \"Why so serious?\" 2008년 이후 가장 많이 인용된 악당 대사 중 하나입니다."
+    },
+    {
+      id: "action-q26", genre: "action", type: "quote",
+      film: "탑건: 매버릭", year: 2022, director: "조지프 코신스키", cast: "톰 크루즈·마일스 텔러",
+      quote: "생각하지 마. 그냥 해.",
+      options: ["탑건: 매버릭", "탑건", "미션: 임파서블", "레옹"],
+      explanation: "매버릭(톰 크루즈)이 젊은 조종사들에게 남기는 말. \"Don't think, just do.\""
+    },
+    {
+      id: "action-q27", genre: "action", type: "quote",
+      film: "터미네이터 2", year: 1991, director: "제임스 카메론", cast: "아널드 슈워제네거·린다 해밀턴",
+      quote: "아스타 라 비스타, 베이비.",
+      options: ["터미네이터 2", "터미네이터", "다이하드", "미션: 임파서블"],
+      explanation: "T-800(아널드 슈워제네거)의 마지막 대사. \"Hasta la vista, baby.\""
+    },
+    {
+      id: "action-q28", genre: "action", type: "quote",
+      film: "미션: 임파서블", year: 1996, director: "브라이언 드 팔마", cast: "톰 크루즈·존 보이트",
+      quote: "네 임무는, 네가 선택해서 수락하기로 한다면.",
+      options: ["미션: 임파서블", "007 카지노 로얄", "본 아이덴티티", "레옹"],
+      explanation: "작전 브리핑이 시작될 때마다 나오는 문장. \"Your mission, should you choose to accept it.\""
+    },
+    {
+      id: "action-q29", genre: "action", type: "quote",
+      film: "레옹", year: 1994, director: "뤽 베송", cast: "장 르노·나탈리 포트만",
+      quote: "인생은 항상 이렇게 힘든 걸까, 아니면 어릴 때만 그런 걸까?",
+      options: ["레옹", "터미네이터 2", "미션: 임파서블", "본 아이덴티티"],
+      explanation: "마틸다(나탈리 포트만)의 질문에 레옹이 '항상 그렇다'고 답하는 장면. \"Is life always this hard, or is it just when you're a kid?\""
+    },
+    {
+      id: "action-q30", genre: "action", type: "quote",
+      film: "스타워즈: 새로운 희망", year: 1977, director: "조지 루카스", cast: "마크 해밀·해리슨 포드",
+      quote: "포스가 함께하길.",
+      options: ["스타워즈: 새로운 희망", "반지의 제왕: 반지 원정대", "매트릭스", "인디아나 존스: 잃어버린 성궤"],
+      explanation: "1977년 첫 스타워즈의 작별 인사. \"May the Force be with you.\""
+    },
+    {
+      id: "action-q31", genre: "action", type: "quote",
+      film: "007 카지노 로얄", year: 2006, director: "마틴 캠벨", cast: "대니얼 크레이그·에바 그린",
+      quote: "본드. 제임스 본드.",
+      options: ["007 카지노 로얄", "미션: 임파서블", "본 아이덴티티", "탑건: 매버릭"],
+      explanation: "대니얼 크레이그가 처음 007로 등장한 2006년 작. 자기소개 한 줄로 세대 교체를 알렸습니다."
+    },
+    {
+      id: "action-q32", genre: "action", type: "quote",
+      film: "인디아나 존스: 잃어버린 성궤", year: 1981, director: "스티븐 스필버그", cast: "해리슨 포드·캐런 앨런",
+      quote: "뱀이라니. 왜 하필 뱀이야!",
+      options: ["인디아나 존스: 잃어버린 성궤", "쥬라기 공원", "반지의 제왕: 반지 원정대", "스타워즈: 새로운 희망"],
+      explanation: "뱀을 극도로 무서워하는 인디(해리슨 포드)의 장면. 1981년 작의 대표 코믹 대사입니다."
+    },
+    {
+      id: "action-q33", genre: "action", type: "quote",
+      film: "반지의 제왕: 반지 원정대", year: 2001, director: "피터 잭슨", cast: "일라이저 우드·이안 맥켈런",
+      quote: "반지 하나가 모든 것을 지배한다.",
+      options: ["반지의 제왕: 반지 원정대", "해리 포터와 마법사의 돌", "스타워즈: 새로운 희망", "나니아 연대기"],
+      explanation: "영화 도입부에 흐르는 문장. \"One ring to rule them all.\""
+    },
+    {
+      id: "action-q34", genre: "action", type: "quote",
+      film: "악질경찰", year: 2019, director: "이정범", cast: "이선균·전소니",
+      quote: "들어봤지? 법 앞에서 딱 만 명만 평등해. 인생은 그 만 명에 드느냐 아니냐의 싸움이야.",
+      options: ["악질경찰", "공공의 적", "부당거래", "인정사정 볼 것 없다"],
+      explanation: "비리 형사 기관수(이선균)의 냉소. 법과 권력 앞에서 사람이 어떻게 나뉘는지를 한 문장으로 비틉니다."
+    },
+    {
+      id: "action-s4", genre: "action", type: "scene",
+      film: "매트릭스", year: 1999, director: "라나·릴리 워쇼스키", cast: "키아누 리브스·로렌스 피시번",
+      image: "assets/scenes/action-04.jpg",
+      answer: "숟가락은 없다.",
+      options: [
+        "숟가락은 없다.",
+        "포스가 함께하길.",
+        "왜 이렇게 심각해?",
+        "본드. 제임스 본드."
+      ],
+      explanation: "네오가 숟가락을 구부리는 아이를 만나는 장면. \"There is no spoon.\""
+    },
+    {
+      id: "action-s5", genre: "action", type: "scene",
+      film: "글래디에이터", year: 2000, director: "리들리 스콧", cast: "러셀 크로우·호아킨 피닉스",
+      image: "assets/scenes/action-05.jpg",
+      answer: "내 이름은 막시무스 데키무스 메리디우스.",
+      options: [
+        "내 이름은 막시무스 데키무스 메리디우스.",
+        "아스타 라 비스타, 베이비.",
+        "네 임무는, 네가 선택해서 수락하기로 한다면.",
+        "뱀이라니. 왜 하필 뱀이야!"
+      ],
+      explanation: "검투사가 된 막시무스(러셀 크로우)가 콜로세움에서 자신을 밝히는 장면. \"My name is Maximus Decimus Meridius.\""
+    },
+    {
+      id: "action-s6", genre: "action", type: "scene",
+      film: "군도: 민란의 시대", year: 2014, director: "윤종빈", cast: "하정우·강동원",
+      image: "assets/scenes/action-06.jpg",
+      answer: "뭉치면 백성이고, 흩어지면 도둑이다.",
+      options: [
+        "뭉치면 백성이고, 흩어지면 도둑이다.",
+        "살아보니 진실이 두 개 있습니다.",
+        "도둑이 왜 가난한지 아니? 비싼 것 훔쳐 싸게 팔잖아.",
+        "너한테 세상은 둘 중에 하나야. 놀이터가 되든가, 생지옥이 되든가."
+      ],
+      explanation: "윤종빈 감독의 2014년 사극. 조선 후기 민란을 배경으로 백성과 도둑의 경계를 한 줄로 압축했습니다."
+    },
+
+    /* ───────── drama (신규) ───────── */
+    {
+      id: "drama-q20", genre: "drama", type: "quote",
+      film: "바보들의 행진", year: 1975, director: "하길종", cast: "윤문섭·하재영·이영옥",
+      quote: "지금부터 교내 방송을 시작하겠습니다. 하나 둘 셋 넷, 들립니까? 들립니까?",
+      options: ["바보들의 행진", "말죽거리 잔혹사", "비트", "고교얄개"],
+      explanation: "하길종 감독의 1975년 영화. 최인호 원작으로, 1970년대 대학생들의 방황을 담은 청춘 영화의 고전입니다."
+    },
+    {
+      id: "drama-q21", genre: "drama", type: "quote",
+      film: "와이키키 브라더스", year: 2001, director: "임순례", cast: "박해일·이선균",
+      quote: "행복하니? 우리들 중에 지 하고 싶은 일 하면서 사는 놈 너밖에 없잖아.",
+      options: ["와이키키 브라더스", "비트", "생활의 발견", "초록물고기"],
+      explanation: "임순례 감독의 2001년 영화. 한물간 밴드 멤버들의 재기를 그린 작품으로, 박해일의 데뷔작입니다."
+    },
+    {
+      id: "drama-q22", genre: "drama", type: "quote",
+      film: "내가 죽던 날", year: 2020, director: "박지완", cast: "김혜수·이정은",
+      quote: "네가 너를 구해야지. 인생은 니 생각보다 훨씬 길어.",
+      options: ["내가 죽던 날", "밀양", "다음 소희", "메기"],
+      explanation: "박지완 감독의 2020년 영화. 세상에 나오려는 사람과 그를 지켜보는 사람 사이에 오간 말입니다."
+    },
+    {
+      id: "drama-q23", genre: "drama", type: "quote",
+      film: "이상한 나라의 수학자", year: 2022, director: "박동훈", cast: "최민식·김동휘",
+      quote: "이야 이거이 문제가 참 어렵구나. 내일 아침에 다시 한번 풀어봐야겠구나 하는 여유로운 마음. 그것이 수학적 용기다.",
+      options: ["이상한 나라의 수학자", "국제시장", "변호인", "자산어보"],
+      explanation: "탈북 수학자 학성(최민식)이 들려주는 '수학적 용기'. 2022년 작으로, 최민식의 첫 탈북민 연기로 화제가 됐습니다."
+    },
+    {
+      id: "drama-q24", genre: "drama", type: "quote",
+      film: "관상", year: 2013, director: "한재림", cast: "송강호·이정재·김혜수",
+      quote: "어찌 내가 왕이 될 상인가?",
+      options: ["관상", "광해, 왕이 된 남자", "사도", "명량"],
+      explanation: "수양대군(이정재)이 관상가 내경에게 되묻는 장면. 개봉 당시 가장 많이 회자된 대사입니다."
+    },
+    {
+      id: "drama-q25", genre: "drama", type: "quote",
+      film: "자산어보", year: 2021, director: "이준익", cast: "설경구·변요한",
+      quote: "배운 대로 못 살면 생긴 대로 살아야지.",
+      options: ["자산어보", "관상", "왕의 남자", "사도"],
+      explanation: "어부 창대(변요한)의 말. 이준익 감독과 배우 변요한이 이 영화의 대표 대사로 꼽았습니다."
+    },
+    {
+      id: "drama-q26", genre: "drama", type: "quote",
+      film: "한공주", year: 2013, director: "이수진", cast: "천우희·정인선",
+      quote: "전 잘못한 게 없는데요. 전 왜 도망가야 돼요?",
+      options: ["한공주", "우리들", "도가니", "파수꾼"],
+      explanation: "이수진 감독의 2013년 영화. 피해자가 왜 숨어야 하는지를 정면으로 묻는 장면입니다."
+    },
+    {
+      id: "drama-q27", genre: "drama", type: "quote",
+      film: "사도", year: 2015, director: "이준익", cast: "송강호·유아인·문근영",
+      quote: "내가 바란 것은 아버지의 따뜻한 눈길 한 번, 다정한 말 한마디였소.",
+      options: ["사도", "광해, 왕이 된 남자", "관상", "왕의 남자"],
+      explanation: "뒤주에 갇힌 사도세자(유아인)의 마지막 마음. 2015년 작으로 624만 관객을 모았습니다."
+    },
+    {
+      id: "drama-q28", genre: "drama", type: "quote",
+      film: "혈의 누", year: 2005, director: "김대승", cast: "차승원·박용우",
+      quote: "내 무덤은 너다.",
+      options: ["혈의 누", "음란서생", "스캔들", "천군"],
+      explanation: "김대승 감독의 2005년 사극. 조선을 배경으로 한 연쇄살인 수사극으로, 이 짧은 고백이 화제가 됐습니다."
+    },
+    {
+      id: "drama-q29", genre: "drama", type: "quote",
+      film: "동주", year: 2016, director: "이준익", cast: "강하늘·박정민",
+      quote: "죽는 날까지 하늘을 우러러 한 점 부끄럼이 없기를.",
+      options: ["동주", "박열", "자산어보", "사도"],
+      explanation: "윤동주의 시 「서시」. 2016년 작에서 시인이 직접 읊는 장면으로 남았습니다."
+    },
+    {
+      id: "drama-q30", genre: "drama", type: "quote",
+      film: "성실한 나라의 앨리스", year: 2015, director: "안국진", cast: "이정현·명계남",
+      quote: "그러다 9년째 되던 해에, 은행에서 돈을 빌렸어요. 제가 아무리 꾸준히 일해도, 집값은 더 꾸준히 오르더라고요.",
+      options: ["성실한 나라의 앨리스", "카트", "다음 소희", "우리들"],
+      explanation: "안국진 감독의 2015년 영화. 성실하게 살아도 집을 살 수 없는 현실을 건조하게 비틉니다."
+    },
+    {
+      id: "drama-q31", genre: "drama", type: "quote",
+      film: "인생은 아름다워", year: 1997, director: "로베르토 베니니", cast: "로베르토 베니니·니콜레타 브라스키",
+      quote: "아침이에요, 공주님!",
+      options: ["인생은 아름다워", "포레스트 검프", "시네마 천국", "코코"],
+      explanation: "구이도(로베르토 베니니)가 매일 아내에게 건네는 인사. \"Buongiorno, Principessa!\""
+    },
+    {
+      id: "drama-q32", genre: "drama", type: "quote",
+      film: "포레스트 검프", year: 1994, director: "로버트 저메키스", cast: "톰 행크스·로빈 라이트",
+      quote: "인생은 초콜릿 상자와 같아요. 뭐가 들었는지 열어보기 전엔 알 수 없죠.",
+      options: ["포레스트 검프", "쇼생크 탈출", "인생은 아름다워", "그린 북"],
+      explanation: "포레스트(톰 행크스)가 어머니에게 배운 말. \"Life is like a box of chocolates.\""
+    },
+    {
+      id: "drama-q33", genre: "drama", type: "quote",
+      film: "코코", year: 2017, director: "리 언크리치", cast: "앤서니 곤잘레스·가엘 가르시아 베르날",
+      quote: "기억해 줘.",
+      options: ["코코", "인사이드 아웃", "겨울왕국", "모아나"],
+      explanation: "미구엘이 증조할머니 코코를 위해 부르는 노래. \"Remember Me.\" 2017년 작의 주제가이자 마지막 문장입니다."
+    },
+    {
+      id: "drama-q34", genre: "drama", type: "quote",
+      film: "오즈의 마법사", year: 1939, director: "빅터 플레밍", cast: "주디 갈런드·프랭크 모건",
+      quote: "집 같은 곳은 없어.",
+      options: ["오즈의 마법사", "백설공주", "신데렐라", "이상한 나라의 앨리스"],
+      explanation: "도로시(주디 갈런드)의 마지막 말. \"There's no place like home.\" 1939년 작의 문장이 지금도 인용됩니다."
+    },
+    {
+      id: "drama-s4", genre: "drama", type: "scene",
+      film: "쇼생크 탈출", year: 1994, director: "프랭크 다라본트", cast: "팀 로빈스·모건 프리먼",
+      image: "assets/scenes/drama-04.jpg",
+      answer: "희망은 좋은 거야. 좋은 건 절대 죽지 않아.",
+      options: [
+        "희망은 좋은 거야. 좋은 건 절대 죽지 않아.",
+        "인생은 초콜릿 상자와 같아요.",
+        "네가 너를 구해야지.",
+        "아침이에요, 공주님!"
+      ],
+      explanation: "앤디(팀 로빈스)가 레드(모건 프리먼)에게 남긴 편지. \"Hope is a good thing, maybe the best of things.\""
+    },
+    {
+      id: "drama-s5", genre: "drama", type: "scene",
+      film: "오발탄", year: 1961, director: "유현목", cast: "최무룡·김진규·문정숙",
+      image: "assets/scenes/drama-05.jpg",
+      answer: "가자… 가자!",
+      options: [
+        "가자… 가자!",
+        "배운 대로 못 살면 생긴 대로 살아야지.",
+        "내 무덤은 너다.",
+        "지금부터 교내 방송을 시작하겠습니다."
+      ],
+      explanation: "유현목 감독의 1961년작. 이범선 원작으로, 전후 서울의 절망을 담은 한국 리얼리즘의 대표작입니다."
+    },
+    {
+      id: "drama-s6", genre: "drama", type: "scene",
+      film: "마부", year: 1961, director: "강대진", cast: "김승호·신영균",
+      image: "assets/scenes/drama-06.jpg",
+      answer: "이 세상에 말없이 남을 도와주는 사람도 있네? 오 잘 왔다. 어, 용아! 내 이제, 너를 놓치지 않아.",
+      options: [
+        "이 세상에 말없이 남을 도와주는 사람도 있네? 오 잘 왔다. 어, 용아! 내 이제, 너를 놓치지 않아.",
+        "가자… 가자!",
+        "내가 바란 것은 아버지의 따뜻한 눈길 한 번, 다정한 말 한마디였소.",
+        "네가 너를 구해야지."
+      ],
+      explanation: "강대진 감독의 1961년작. 김승호가 연기한 마부의 독백으로, 이 작품은 1961년 베를린국제영화제에서 은곰상 특별상을 받았습니다."
     }
   ]
 };
