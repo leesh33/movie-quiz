@@ -280,9 +280,10 @@
     </header>
 
     <label class="field">
-      <span>닉네임</span>
-      <input id="room-nick" type="text" maxlength="16" autocomplete="nickname" placeholder="영화팬1234" />
+      <span>닉네임 <em>대결·랭킹·도전장에 이 이름으로 표시돼요</em></span>
+      <input id="room-nick" type="text" maxlength="16" autocomplete="nickname" placeholder="닉네임을 입력해 주세요" />
     </label>
+    <p class="field-error" id="room-nick-error" hidden>닉네임을 입력하고 입장해 주세요.</p>
 
     <div class="room-tabs" role="tablist" aria-label="대결 방식">
       <button id="tab-create" class="room-tab active" type="button" role="tab" aria-selected="true">방 만들기</button>
@@ -300,12 +301,12 @@
     <div class="room-panel" id="panel-join" hidden>
       <p class="panel-label">방 코드</p>
       <input id="room-code-input" class="code-input" type="text" maxlength="6" inputmode="text" autocomplete="off" spellcheck="false" placeholder="A7K9M2" />
-      <button id="room-join" class="primary">입장하기</button>
+      <button id="room-join" class="primary">대결방 입장</button>
     </div>
 
     <div class="room-help">
       <p><b>방장</b>이 코드를 만들고 <b>대결 시작</b>을 누르면, 같은 10문제가 양쪽 화면에 동시에 뜹니다.</p>
-      <p>카톡으로 초대 링크를 보내면 코드 입력 없이 바로 들어옵니다.</p>
+      <p>카톡으로 초대 링크를 보내면 코드 없이 닉네임만 확인하고 바로 들어옵니다.</p>
       <p class="room-help-note" id="room-entry-note" hidden></p>
     </div>
   </section>

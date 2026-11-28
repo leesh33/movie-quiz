@@ -99,13 +99,6 @@
     if (label) label.textContent = n;
   }
 
-  function ensureNick() {
-    var n = loadNick();
-    if (!n) n = "영화팬" + (1000 + Math.floor(Math.random() * 9000));
-    saveNick(n);
-    return n;
-  }
-
   /* ───────── 유틸 ───────── */
 
   function el(id) { return document.getElementById(id); }
@@ -1440,20 +1433,28 @@
   }
 
   function openRoomEntry(prefill) {
-    ensureNick();
-    el("room-nick").value = state.nick;
+    el("room-nick").value = loadNick();
+    clearNickError();
     var note = el("room-entry-note");
     if (prefill) {
       el("room-code-input").value = normalizeCode(prefill);
       switchRoomTab("join");
       note.hidden = false;
-      note.textContent = "초대 링크로 들어왔어요. 닉네임을 정하고 입장을 누르면 바로 대결 로비로 이동합니다.";
+      note.textContent = "초대 링크로 들어왔어요. 닉네임을 확인하고 ‘대결방 입장’을 누르면 바로 대결 로비로 이동합니다.";
     } else {
       note.hidden = true;
       switchRoomTab("create");
     }
     renderRoomChips();
     showScreen("screen-room-entry");
+
+    /* 저장된 닉네임이 없으면 빈 입력란에 바로 입력할 수 있게 */
+    if (!loadNick()) {
+      var input = el("room-nick");
+      if (input && input.focus) {
+        try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+      }
+    }
   }
 
   function switchRoomTab(kind) {
@@ -1496,16 +1497,42 @@
     });
   }
 
-  function enteredNick() {
+  function clearNickError() {
+    var err = el("room-nick-error");
+    if (err) err.hidden = true;
+    var input = el("room-nick");
+    if (input) input.classList.remove("invalid");
+  }
+
+  function showNickError(message) {
+    var err = el("room-nick-error");
+    if (err) { err.textContent = message; err.hidden = false; }
+    var input = el("room-nick");
+    if (input) {
+      input.classList.add("invalid");
+      if (input.focus) {
+        try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+      }
+    }
+  }
+
+  /* 입장 전 닉네임 확인 — 비어 있으면 입장하지 않고, 입력한 값은 저장한다 */
+  function nickFromEntry() {
     var value = cleanNick(el("room-nick").value);
-    if (value) { saveNick(value); return value; }
-    return ensureNick();
+    if (!value) {
+      showNickError("닉네임을 입력하고 입장해 주세요.");
+      return null;
+    }
+    clearNickError();
+    el("room-nick").value = value;
+    saveNick(value);
+    return value;
   }
 
   function createRoom() {
-    var nick = enteredNick();
-    var code = roomCode();
-    enterRoom(code, true, nick);
+    var nick = nickFromEntry();
+    if (!nick) return;
+    enterRoom(roomCode(), true, nick);
   }
 
   function joinRoomInput() {
@@ -1516,7 +1543,8 @@
       note.textContent = "방 코드는 6자리입니다. 코드를 다시 확인해 주세요.";
       return;
     }
-    var nick = enteredNick();
+    var nick = nickFromEntry();
+    if (!nick) return;
     enterRoom(code, false, nick);
   }
 
@@ -1998,6 +2026,13 @@
     el("room-code-input").addEventListener("input", function (e) {
       var v = normalizeCode(e.target.value);
       if (e.target.value !== v) e.target.value = v;
+    });
+    el("room-nick").addEventListener("input", clearNickError);
+    el("room-nick").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      if (el("tab-join").classList.contains("active")) joinRoomInput();
+      else createRoom();
     });
     el("room-nick").addEventListener("change", function (e) {
       var v = cleanNick(e.target.value);

@@ -1659,6 +1659,22 @@ button {
   outline: none;
 }
 .field input:focus { border-color: var(--line-strong); }
+.field span em {
+  display: block;
+  margin-top: 3px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: -0.1px;
+  color: rgba(154, 151, 168, 0.78);
+}
+.field input.invalid { border-color: rgba(239, 106, 76, 0.72); }
+.field-error {
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ff9c82;
+}
 
 .room-tabs {
   display: grid;

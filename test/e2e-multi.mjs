@@ -26,6 +26,25 @@ async function newPage(browser, nick) {
   return page;
 }
 
+async function newAnonPage(browser) {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: IPHONE_UA
+  });
+  const page = await ctx.newPage();
+  page.__errs = [];
+  page.on('console', m => { if (m.type() === 'error') page.__errs.push('console: ' + m.text()); });
+  page.on('pageerror', e => page.__errs.push('pageerror: ' + e.message));
+  await page.addInitScript(() => {
+    try {
+      localStorage.removeItem('theko.nick.v1');
+      if (!localStorage.getItem('theko.visitor.v1')) {
+        localStorage.setItem('theko.visitor.v1', 'qa' + Math.random().toString(36).slice(2, 12));
+      }
+    } catch (e) {}
+  });
+  return page;
+}
+
 async function currentQuestion(page) {
   return page.evaluate(() => {
     const type = document.getElementById('q-type').textContent || '';
@@ -111,6 +130,7 @@ log('C8 내 도전장 만들기:', await B.locator('#chv-url').inputValue());
 await A.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
 await A.locator('#go-room').click();
 await A.waitForSelector('#screen-room-entry.active');
+log('D0 호스트 닉네임 기본값:', JSON.stringify(await A.locator('#room-nick').inputValue()));
 await A.locator('#room-nick').fill('QA호스트');
 await A.locator('#room-create').click();
 await A.waitForSelector('#screen-room.active');
@@ -120,14 +140,17 @@ log('D1 방 코드:', code);
 await B.goto(BASE + '/index.html?room=' + code, { waitUntil: 'networkidle' });
 await B.waitForSelector('#screen-room-entry.active');
 log('D2 초대 링크 안내:', (await B.locator('#room-entry-note').innerText()).slice(0, 40));
+log('D2b 초대 링크 닉네임 기본값:', JSON.stringify(await B.locator('#room-nick').inputValue()), '| 입장 전 로비 진입:', await B.locator('#screen-room').isVisible());
 await B.screenshot({ path: `${OUT}/local-13-room-entry.png`, fullPage: true });
-await B.locator('#room-nick').fill('QA도전자');
+await B.locator('#room-nick').fill('QA도전2');
 await B.locator('#room-join').click();
 await B.waitForSelector('#screen-room.active');
+log('D2c 저장된 닉네임:', await B.evaluate(() => localStorage.getItem('theko.nick.v1')));
 
 await A.waitForTimeout(3500);
 log('D3 로비 인원(A):', await A.locator('#lobby-players .lobby-player:not(.empty)').count(),
-    '| 시작버튼 활성:', !(await A.locator('#room-start').isDisabled()));
+    '| 시작버튼 활성:', !(await A.locator('#room-start').isDisabled()),
+    '| 게스트 이름:', (await A.locator('#lobby-players').innerText()).replace(/\n/g, ' '));
 log('D3 로비 인원(B):', await B.locator('#lobby-players .lobby-player:not(.empty)').count(),
     '| 상태:', await B.locator('#lobby-status').innerText());
 await A.screenshot({ path: `${OUT}/local-14-room-lobby.png`, fullPage: true });
@@ -192,6 +215,30 @@ await A.waitForTimeout(800);
 const [dl] = await Promise.all([A.waitForEvent('download'), A.locator('#share').click()]);
 await dl.saveAs(`${OUT}/local-20-share-card.png`);
 log('F1 카드 파일:', dl.suggestedFilename());
+
+/* ───────── G. 저장된 닉네임이 없는 새 기기 — 방 만들기 전 닉네임 확인 ───────── */
+const G = await newAnonPage(browser);
+await G.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
+await G.locator('#go-room').click();
+await G.waitForSelector('#screen-room-entry.active');
+log('G1 저장 닉네임 없음 → 입력란:', JSON.stringify(await G.locator('#room-nick').inputValue()),
+  '| placeholder:', await G.locator('#room-nick').getAttribute('placeholder'));
+await G.locator('#room-create').click();
+await G.waitForTimeout(300);
+log('G2 빈 닉네임 차단:', await G.locator('#room-nick-error').isVisible(), '|',
+  await G.locator('#room-nick-error').innerText().catch(() => ''), '| 입장화면 유지:', await G.locator('#screen-room-entry').isVisible());
+await G.screenshot({ path: `${OUT}/local-23-room-nick-required.png`, fullPage: false, timeout: 15000 }).catch(() => {});
+await G.locator('#room-nick').fill('새관객');
+await G.waitForTimeout(120);
+log('G3 입력 후 오류 해제:', await G.locator('#room-nick-error').isHidden());
+await G.locator('#room-create').click();
+await G.waitForSelector('#screen-room.active', { timeout: 10000 });
+await G.waitForTimeout(1500);
+log('G4 로비 내 이름:', (await G.locator('#lobby-players').innerText()).replace(/\n/g, ' '),
+  '| 코드:', (await G.locator('#lobby-code').innerText()).trim());
+log('G5 저장된 닉네임:', await G.evaluate(() => localStorage.getItem('theko.nick.v1')));
+await G.locator('#room-leave').click();
+log('G errors:', JSON.stringify(G.__errs));
 
 log('A errors:', JSON.stringify(A.__errs), '| jsErrors:', JSON.stringify(await A.evaluate(() => window.__thekoErrors)));
 log('B errors:', JSON.stringify(B.__errs), '| jsErrors:', JSON.stringify(await B.evaluate(() => window.__thekoErrors)));
