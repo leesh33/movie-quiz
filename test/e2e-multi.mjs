@@ -15,6 +15,7 @@ async function newPage(browser, nick) {
   page.__errs = [];
   page.on('console', m => { if (m.type() === 'error') page.__errs.push('console: ' + m.text()); });
   page.on('pageerror', e => page.__errs.push('pageerror: ' + e.message));
+  await ctx.route('**/rpc/theko_lb_submit', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saved: true, rank: 1, best: { nickname: 'QA', score: 80 } }) }));
   await page.addInitScript((n) => {
     try {
       localStorage.setItem('theko.nick.v1', n);
@@ -34,6 +35,7 @@ async function newAnonPage(browser) {
   page.__errs = [];
   page.on('console', m => { if (m.type() === 'error') page.__errs.push('console: ' + m.text()); });
   page.on('pageerror', e => page.__errs.push('pageerror: ' + e.message));
+  await ctx.route('**/rpc/theko_lb_submit', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saved: true, rank: 1, best: { nickname: 'QA', score: 80 } }) }));
   await page.addInitScript(() => {
     try {
       localStorage.removeItem('theko.nick.v1');
@@ -126,7 +128,8 @@ await B.locator('#chv-make').click();
 await B.waitForSelector('#chv-link:not([hidden])', { timeout: 15000 });
 log('C8 내 도전장 만들기:', await B.locator('#chv-url').inputValue());
 
-/* ───────── D. 실시간 방 대결 ───────── */
+/* ───────── D. 실시간 방 대결 (2~4인 개편분은 test/e2e-room4.mjs 가 검증) ───────── */
+if (process.env.SKIP_ROOM !== '1') {
 await A.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
 await A.locator('#go-room').click();
 await A.waitForSelector('#screen-room-entry.active');
@@ -185,6 +188,8 @@ log('D5 A 결과:', await A.locator('#rm-verdict').innerText(), '|', await A.loc
 log('D6 B 결과:', await B.locator('#rm-verdict').innerText(), '|', await B.locator('#rm-me-meta').innerText(), 'vs', await B.locator('#rm-them-meta').innerText());
 await A.screenshot({ path: `${OUT}/local-16-room-result.png`, fullPage: true });
 await B.screenshot({ path: `${OUT}/local-17-room-result-guest.png`, fullPage: true });
+
+}
 
 /* ───────── E. 랭킹 화면 ───────── */
 await A.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
