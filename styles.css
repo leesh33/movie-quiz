@@ -1979,6 +1979,125 @@ button {
 .lobby-player .lp-name { font-size: 12px; }
 .lobby-player .lp-tag { font-size: 9.5px; margin-top: 1px; }
 
+/* 로비 — 대기실 채팅 */
+.lobby-chat {
+  margin-top: 10px;
+  padding: 9px 10px 10px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.lc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  color: var(--muted-2);
+}
+.lc-head > span:first-child { color: var(--muted); font-weight: 700; }
+.lc-hint { flex: none; font-size: 9.5px; color: var(--muted-2); }
+.lc-hint.full { color: #ffb27a; }
+.lc-body { position: relative; }
+.lc-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  height: 118px;              /* 메시지가 늘어도 입력창이 움직이지 않도록 고정 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.lc-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  max-width: 100%;
+}
+.lc-msg .lc-nick {
+  padding: 0 3px;
+  font-size: 9.5px;
+  line-height: 1.3;
+  color: var(--muted);
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 90%;
+}
+.lc-msg .lc-text {
+  max-width: 86%;
+  padding: 5px 9px;
+  border-radius: 11px 11px 11px 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--cream);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.lc-msg.mine { align-items: flex-end; }
+.lc-msg.mine .lc-nick { color: rgba(232, 200, 122, 0.72); opacity: 1; }
+.lc-msg.mine .lc-text {
+  border-radius: 11px 11px 4px 11px;
+  color: #fff6e0;
+  background: linear-gradient(180deg, rgba(232, 200, 122, 0.24), rgba(232, 200, 122, 0.11));
+  border-color: rgba(232, 200, 122, 0.3);
+}
+.lc-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 10px;
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--muted-2);
+  pointer-events: none;
+}
+.lc-form { display: flex; gap: 6px; margin-top: 8px; }
+.lc-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--cream);
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.lc-form input::placeholder { font-size: 12px; color: var(--muted-2); }
+.lc-form input:focus { outline: none; border-color: rgba(232, 200, 122, 0.42); }
+.lc-form input:disabled { opacity: 0.6; }
+.lc-send {
+  flex: none;
+  min-width: 52px;
+  padding: 0 12px;
+  border-radius: 11px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1a1409;
+  background: linear-gradient(180deg, #f3dda4 0%, var(--gold) 55%, var(--gold-deep) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.lc-send:active { transform: scale(0.97); }
+.lc-send:disabled { opacity: 0.35; box-shadow: none; }
+
 /* 방 결과 — 1~4위 순위표 */
 .rm-board { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .rm-row {

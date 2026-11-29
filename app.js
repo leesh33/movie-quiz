@@ -21,6 +21,11 @@
   var REVEAL_SECONDS = 5;
   var ROOM_CAP = 4;          /* 실시간 방 정원 */
   var ROOM_SECONDS = 5;      /* 방 대결 문제당 제한시간 */
+  var CHAT_MAX = 120;        /* 대기실 채팅 한 메시지 최대 글자 */
+  var CHAT_KEEP = 60;        /* 대기실 채팅 보관 개수 */
+
+  /* 방 초대 공유 문구 — {code} 자리에 방 코드가 들어간다 */
+  var INVITE_TEXT = "🍿 [더코] 나랑 영화 명대사 대결할 사람? 최대 4명까지 들어올 수 있어! (방 코드 {code})";
 
   var MODES = [
     { id: "quote", emoji: "💬", name: "명대사", sub: "→ 영화", desc: "대사를 읽고 영화 맞히기" },
@@ -1625,7 +1630,8 @@
       ejected: false,
       prevKeys: [],
       sawHost: !!isHost,
-      hostWaitDone: false
+      hostWaitDone: false,
+      chat: []
     };
 
     el("lobby-code").textContent = code;
@@ -1636,6 +1642,9 @@
     el("room-start").disabled = true;
     el("room-start").hidden = !isHost;
     renderLobbyPlayers();
+    el("lc-input").value = "";
+    renderLobbyChat();
+    updateChatAvailability();
     showScreen("screen-room");
 
     var net = NET.room(code, {
@@ -1677,6 +1686,7 @@
       statusNode.classList.remove("warn");
       updateLobbyStatus();
     }
+    updateChatAvailability();
     if (status === "lost" && run && run.kind === "room") {
       /* 내 연결이 끊겨도 남은 문제는 계속 풀 수 있게 한다 */
       updateRoomHead();
@@ -1795,6 +1805,109 @@
         ready: false
       }));
     }
+  }
+
+  /* ── 대기실 채팅 (Realtime Broadcast, 별도 테이블 없음) ── */
+
+  function chatText(raw) {
+    var text = String(raw == null ? "" : raw)
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (text.length > CHAT_MAX) text = text.slice(0, CHAT_MAX);
+    return text;
+  }
+
+  function chatNick(raw) {
+    var nick = String(raw == null ? "" : raw)
+      .replace(/[\u0000-\u001f\u007f]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!nick) return "참가자";
+    return nick.length > 16 ? nick.slice(0, 16) : nick;
+  }
+
+  function addLobbyChat(msg) {
+    if (!roomSession) return;
+    roomSession.chat.push(msg);
+    if (roomSession.chat.length > CHAT_KEEP) {
+      roomSession.chat = roomSession.chat.slice(-CHAT_KEEP);
+    }
+    renderLobbyChat();
+  }
+
+  function renderLobbyChat() {
+    var list = el("lc-list");
+    if (!list) return;
+    var msgs = (roomSession && roomSession.chat) || [];
+    list.innerHTML = "";
+    msgs.forEach(function (m) {
+      var li = document.createElement("li");
+      li.className = "lc-msg" + (m.mine ? " mine" : "");
+      var nick = document.createElement("span");
+      nick.className = "lc-nick";
+      nick.textContent = m.nick + (m.mine ? " (나)" : "");
+      var text = document.createElement("span");
+      text.className = "lc-text";
+      text.textContent = m.text;      /* XSS 방어 — 사용자 글은 항상 텍스트로만 넣는다 */
+      li.appendChild(nick);
+      li.appendChild(text);
+      list.appendChild(li);
+    });
+    var empty = el("lc-empty");
+    if (empty) empty.hidden = msgs.length > 0;
+    /* 새 메시지는 항상 맨 아래로 자동 스크롤 */
+    list.scrollTop = list.scrollHeight;
+  }
+
+  function sendLobbyChat() {
+    if (!roomSession || !roomSession.net || roomSession.status !== "online") return;
+    var input = el("lc-input");
+    if (!input) return;
+    var text = chatText(input.value);
+    if (!text) {                                /* 빈 메시지·공백만은 보내지 않는다 */
+      input.value = "";
+      updateChatSendState();
+      return;
+    }
+    input.value = "";
+    updateChatSendState();
+    addLobbyChat({ nick: roomSession.nick, text: text, mine: true });
+    roomSession.net.broadcast("chat", {
+      from: roomSession.key,
+      nickname: roomSession.nick,
+      text: text
+    });
+    if (input.focus) {
+      try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+    }
+  }
+
+  function updateChatSendState() {
+    var input = el("lc-input");
+    var btn = el("lc-send");
+    if (!input || !btn) return;
+    btn.disabled = input.disabled || !chatText(input.value);
+    var hint = el("lc-hint");
+    if (hint) {
+      var len = String(input.value || "").length;
+      if (len >= 80) {
+        hint.textContent = Math.min(len, CHAT_MAX) + "/" + CHAT_MAX;
+        hint.classList.toggle("full", len >= CHAT_MAX);
+      } else {
+        hint.textContent = "Enter로 보내기";
+        hint.classList.remove("full");
+      }
+    }
+  }
+
+  function updateChatAvailability() {
+    var input = el("lc-input");
+    if (!input) return;
+    var online = !!(roomSession && roomSession.status === "online");
+    input.disabled = !online;
+    input.placeholder = online ? "메시지를 입력하세요" : "연결되면 채팅할 수 있어요";
+    updateChatSendState();
   }
 
   function playerCard(info) {
@@ -2136,6 +2249,22 @@
       return;
     }
 
+    /* 대기실 채팅 — 방 채널로만 오가는 글 (DB 저장 없음) */
+    if (event === "chat") {
+      if (payload.from && payload.from === roomSession.key) return;   /* 내 글은 이미 표시됨 */
+      var chatBody = chatText(payload.text);
+      if (!chatBody) return;
+      /* 닉네임은 presence 에서 확인되는 값을 우선 쓴다(보낸 사람이 적어 보낸 이름은 대체값) */
+      var known = null;
+      roomSession.players.forEach(function (p) { if (p.key === payload.from) known = p; });
+      addLobbyChat({
+        nick: chatNick(known ? known.nick : payload.nickname),
+        text: chatBody,
+        mine: false
+      });
+      return;
+    }
+
     if (event === "lobby") {
       closeReveal();
       advancing = false;
@@ -2145,6 +2274,7 @@
       roomSession.matchLive = false;
       run = null;
       renderLobbyPlayers();
+      renderLobbyChat();
       showScreen("screen-room");
       updateLobbyStatus();
       return;
@@ -2451,6 +2581,20 @@
 
     el("room-copy").addEventListener("click", copyInvite);
     el("room-share").addEventListener("click", shareInvite);
+
+    /* 대기실 채팅 — Enter 또는 전송 버튼 */
+    el("lc-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      sendLobbyChat();
+    });
+    el("lc-input").addEventListener("input", updateChatSendState);
+    el("lc-input").addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;   /* 한글 조합 중 Enter는 무시 */
+      e.preventDefault();
+      e.stopPropagation();
+      sendLobbyChat();
+    });
+
     el("room-start").addEventListener("click", startRoomMatch);
     el("room-leave").addEventListener("click", function () {
       leaveRoom(false);
@@ -2471,6 +2615,7 @@
       stopRoomClock();
       run = null;
       renderLobbyPlayers();
+      renderLobbyChat();
       if (roomSession.net) roomSession.net.broadcast("lobby", { nickname: roomSession.nick });
       showScreen("screen-room");
       updateLobbyStatus();
@@ -2528,11 +2673,17 @@
     return location.origin + location.pathname + "?room=" + (roomSession ? roomSession.code : "");
   }
 
+  /* 공유 시트에 올리는 초대 문구 — 방 코드가 함께 나간다 */
+  function inviteMessage() {
+    return INVITE_TEXT.replace("{code}", roomSession ? roomSession.code : "");
+  }
+
   function copyInvite() {
     var url = inviteUrl();
+    var payload = inviteMessage() + "\n" + url;   /* 붙여넣기만 해도 초대 문구 + 링크가 함께 */
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(function () {
-        toast("초대 링크를 복사했어요. 친구에게 보내세요: " + url, "lobby-error");
+      navigator.clipboard.writeText(payload).then(function () {
+        toast("초대 문구와 링크를 복사했어요. 친구에게 그대로 붙여넣으세요.", "lobby-error");
       }).catch(function () {
         toast("복사가 막혔어요. 링크: " + url, "lobby-error");
       });
@@ -2546,7 +2697,7 @@
     if (navigator.share) {
       navigator.share({
         title: "더코 실시간 대결",
-        text: "같은 10문제로 바로 겨뤄요! 방 코드 " + (roomSession ? roomSession.code : ""),
+        text: inviteMessage(),
         url: url
       }).catch(function () { /* 취소 */ });
       return;
