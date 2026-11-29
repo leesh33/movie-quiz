@@ -19,6 +19,8 @@
   var SUDDEN_LIVES = 3;
   var SUDDEN_SECONDS = 15;
   var REVEAL_SECONDS = 5;
+  var ROOM_CAP = 4;          /* 실시간 방 정원 */
+  var ROOM_SECONDS = 20;     /* 방 대결 문제당 제한시간 */
 
   var MODES = [
     { id: "quote", emoji: "💬", name: "명대사", sub: "→ 영화", desc: "대사를 읽고 영화 맞히기" },
@@ -314,6 +316,11 @@
 
   function startQuiz(cfg) {
     stopTimer();
+    stopRoomClock();
+    if (run) {
+      clearTimeout(run.revealFallback);
+      clearTimeout(run.roomRevealDelay);
+    }
     run = {
       kind: cfg.kind,
       mode: cfg.mode || state.mode,
@@ -331,6 +338,14 @@
       qStart: Date.now(),
       challenge: cfg.challenge || null,
       room: cfg.room || null,
+      peers: cfg.peers || null,
+      matchKeys: cfg.matchKeys || [],
+      pendingReveal: null,
+      revealFallback: null,
+      roomRevealDelay: null,
+      roomTimer: null,
+      roomDeadline: 0,
+      finished: false,
       theirCorrect: 0,
       theirDone: false,
       themLeft: false,
@@ -343,6 +358,9 @@
     el("screen-quiz").classList.toggle("is-vs", run.kind === "challenge" || run.kind === "room");
     el("sudden-bar").hidden = run.kind !== "sudden";
     el("vs-bar").hidden = !(run.kind === "challenge" || run.kind === "room");
+    el("vs-bar").classList.toggle("is-room", run.kind === "room");
+    el("vs-room-head").hidden = run.kind !== "room";
+    el("vs-players").hidden = run.kind !== "room";
     el("q-vs").hidden = true;
 
     if (run.kind === "room" && roomSession) {
@@ -419,6 +437,11 @@
     el("q-vs").textContent = "";
 
     if (run.kind === "sudden") startTimer();
+    if (run.kind === "room") {
+      run.pendingReveal = null;
+      clearTimeout(run.revealFallback);
+      startRoomClock();
+    }
 
     updateLiveHud();
   }
@@ -456,10 +479,7 @@
         el("vs-note").textContent = "도전자 " + run.challenge.co + "/" + run.challenge.de.length;
         el("vs-note").classList.remove("live");
       } else {
-        var opp = roomSession && roomSession.opponent;
-        el("vs-them-name").textContent = opp ? opp.nick : "상대";
-        el("vs-note").textContent = run.themLeft ? "상대 나감" : (run.theirDone ? "상대 완료" : "대결 중");
-        el("vs-note").classList.toggle("live", !run.theirDone && !run.themLeft);
+        renderRoomScoreboard();
       }
     }
   }
@@ -561,6 +581,7 @@
     var head = ok ? "⭕ 정답!" : (index < 0 ? "⏰ 시간 초과" : "❌ 아쉽네요");
     var tone = ok ? "ok" : (index < 0 ? "time" : "no");
     var chips = [];
+    var infoRoomPeers = false;
 
     if (ok) chips.push('<span class="rv-chip gain">+' + POINTS + "점</span>");
     if (run.combo >= 2) chips.push('<span class="rv-chip combo">🔥 ' + run.combo + "연속</span>");
@@ -573,6 +594,10 @@
       chips.push('<span class="rv-chip' + (ok ? "" : " life-lost") + '">' +
         (ok ? "❤️ 목숨 " : "💔 남은 목숨 ") + run.lives + "개</span>");
     }
+    if (run.kind === "room" && run.peers) {
+      /* 상대 정답 현황은 해설 팝업이 뜨는 순간의 최신 상태로 채운다 */
+      infoRoomPeers = true;
+    }
 
     var last = run.idx >= run.deck.length - 1;
     var dead = run.kind === "sudden" && run.lives <= 0;
@@ -580,17 +605,29 @@
     el("progress-fill").style.width = ((run.idx + 1) / run.deck.length * 100) + "%";
     updateLiveHud();
 
-    if (run.kind === "room") sendRoomProgress(false);
-
-    openReveal({
+    var info = {
       head: head,
       tone: tone,
       film: film,
       meta: meta,
       text: q.explanation,
       extra: chips.join(""),
+      roomPeers: infoRoomPeers,
       nextLabel: (last || dead) ? "결과 보기 →" : "다음 문제 →"
-    });
+    };
+
+    if (run.kind === "room") {
+      /* 방 대결은 모두의 답이 모이거나 제한시간이 끝나면 해설 팝업으로 함께 넘어간다 */
+      run.pendingReveal = info;
+      recordMyRoomAnswer(ok, index < 0);
+      stopRoomClock();
+      renderRoomScoreboard();
+      maybeOpenRoomReveal();
+      armRoomRevealFallback();
+      return;
+    }
+
+    openReveal(info);
   }
 
   /* ───────── 해설 레이어 팝업 (가운데 · 5초 자동 넘김) ───────── */
@@ -649,7 +686,9 @@
       extra.hidden = true;
     }
 
-    el("rv-next-label").textContent = info.nextLabel;
+    el("rv-next-label").textContent = (run && run.kind === "room")
+      ? "5초 뒤 함께 넘어가요"
+      : info.nextLabel;
     paintRevealCountdown(REVEAL_SECONDS * 1000);
 
     var node = el("reveal");
@@ -679,6 +718,9 @@
     }
     run.idx += 1;
     renderQuestion();
+    if (run.kind === "room" && roomSession && roomSession.net && roomSession.isHost) {
+      roomSession.net.broadcast("sync", { idx: run.idx, from: roomSession.key });
+    }
   }
 
   /* ───────── 결과 (일반 · 서든데스) ───────── */
@@ -701,6 +743,7 @@
 
   function finish() {
     stopTimer();
+    stopRoomClock();
     closeReveal();
     if (!run) { advancing = false; return; }
     var kind = run.kind;
@@ -1418,7 +1461,7 @@
     showScreen("screen-ch-result");
   }
 
-  /* ───────── ⚡ 실시간 방 대결 ───────── */
+  /* ───────── ⚡ 실시간 방 대결 (2~4명) ───────── */
 
   var ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -1551,9 +1594,11 @@
   function leaveRoom(silent) {
     closeReveal();
     advancing = false;
+    stopRoomClock();
+    if (run) clearTimeout(run.revealFallback);
     if (roomSession && roomSession.net) {
       if (roomSession.inGame && !silent) {
-        roomSession.net.broadcast("leave", { nickname: roomSession.nick });
+        roomSession.net.broadcast("leave", { nickname: roomSession.nick, from: roomSession.key });
       }
       roomSession.net.close();
     }
@@ -1570,16 +1615,22 @@
       isHost: isHost,
       nick: nick,
       net: null,
+      key: "",
       players: [],
       opponent: null,
       inGame: false,
       started: false,
-      status: "connecting"
+      matchLive: false,
+      status: "connecting",
+      ejected: false,
+      prevKeys: [],
+      sawHost: !!isHost,
+      hostWaitDone: false
     };
 
     el("lobby-code").textContent = code;
     el("lobby-mode").textContent = genreName(state.roomGenre) + " · " + modeLabel(state.roomMode) + " · " + ROUND + "문제";
-    el("lobby-status").textContent = isHost ? "상대를 기다리는 중…" : "방장을 기다리는 중…";
+    el("lobby-status").textContent = "연결 중…";
     el("lobby-status").className = "lobby-status";
     el("lobby-error").hidden = true;
     el("room-start").disabled = true;
@@ -1596,7 +1647,16 @@
       onEvent: function (event, payload) { onRoomEvent(event, payload); }
     });
     roomSession.net = net;
+    roomSession.key = net.clientId;
     net.connect();
+  }
+
+  function byJoinOrder(a, b) {
+    var d = (a.joinedAt || 0) - (b.joinedAt || 0);
+    if (d !== 0) return d;
+    var ka = String(a.key || "");
+    var kb = String(b.key || "");
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
   }
 
   function onRoomStatus(status) {
@@ -1618,8 +1678,8 @@
       updateLobbyStatus();
     }
     if (status === "lost" && run && run.kind === "room") {
-      run.themLeft = true;
-      el("vs-note").textContent = "연결 끊김";
+      /* 내 연결이 끊겨도 남은 문제는 계속 풀 수 있게 한다 */
+      updateRoomHead();
     }
   }
 
@@ -1628,17 +1688,75 @@
     roomSession.players = players;
     var others = players.filter(function (p) { return !p.self; });
     roomSession.opponent = others[0] || null;
+
+    enforceRoomCapacity();
+    if (!roomSession) return;   /* 정원 초과로 내보내진 경우 */
+    promoteHostIfNeeded();
     renderLobbyPlayers();
     updateLobbyStatus();
+    syncPeersWithPresence();
 
-    if (run && run.kind === "room") {
-      if (roomSession.opponent) {
-        el("vs-them-name").textContent = roomSession.opponent.nick;
-      } else if (roomSession.started) {
-        run.themLeft = true;
-        el("vs-note").textContent = "상대 나감";
+    /* 대결 중에 새로 들어온 사람에게 진행 중임을 알린다 */
+    var keys = players.map(function (p) { return p.key; });
+    var arrived = keys.filter(function (k) { return roomSession.prevKeys.indexOf(k) < 0; }).length;
+    roomSession.prevKeys = keys;
+    if (arrived > 1 && run && run.kind === "room" && !run.finished && roomSession.net) {
+      roomSession.net.broadcast("live", { playing: true, from: roomSession.key });
+    }
+  }
+
+  /* 최대 4명 — 5번째로 들어온 사람은 로비에 들이지 않고 돌려보낸다 */
+  function enforceRoomCapacity() {
+    if (!roomSession || roomSession.ejected) return;
+    var players = roomSession.players;
+    if (players.length <= ROOM_CAP) return;
+
+    var ordered = players.slice().sort(byJoinOrder);
+    var allowed = ordered.slice(0, ROOM_CAP).map(function (p) { return p.key; });
+    if (allowed.indexOf(roomSession.key) >= 0) return;
+
+    var code = roomSession.code;
+    roomSession.ejected = true;
+    leaveRoom(true);
+    openRoomEntry(code);
+    var note = el("room-entry-note");
+    note.hidden = false;
+    note.textContent = "정원이 다 찼어요 (최대 4명). 방 " + code + "에는 이미 4명이 있어요. 새 방을 만들거나 다른 코드로 입장해 주세요.";
+  }
+
+  /* 방장이 나가면 남은 사람 중 가장 먼저 들어온 사람이 방장을 이어받는다.
+     단, 입장 직후 방장의 presence 가 아직 도착하지 않은 순간에는 넘겨받지 않는다. */
+  function promoteHostIfNeeded() {
+    if (!roomSession || roomSession.ejected) return;
+    if (!roomSession.players.length) return;
+    var hostPlayer = roomSession.players.filter(function (p) { return p.host; })[0];
+    if (hostPlayer) {
+      roomSession.sawHost = true;
+      roomSession.isHost = !!hostPlayer.self;
+      el("room-start").hidden = !roomSession.isHost;
+      return;
+    }
+    if (!roomSession.sawHost && !roomSession.hostWaitDone) {
+      clearTimeout(roomSession.hostTimer);
+      roomSession.hostTimer = setTimeout(function () {
+        if (!roomSession) return;
+        roomSession.hostWaitDone = true;
+        promoteHostIfNeeded();
+        updateLobbyStatus();
+      }, 1800);
+      return;
+    }
+    if (roomSession.isHost) return;
+    var ordered = roomSession.players.slice().sort(byJoinOrder);
+    var me = roomSession.players.filter(function (p) { return p.self; })[0];
+    if (ordered.length && ordered[0].self && !roomSession.isHost) {
+      roomSession.isHost = true;
+      if (roomSession.net) {
+        roomSession.net.opts.host = true;
+        roomSession.net.track({ joinedAt: (me && me.joinedAt) || Date.now() });
       }
     }
+    el("room-start").hidden = !roomSession.isHost;
   }
 
   function renderLobbyPlayers() {
@@ -1646,26 +1764,37 @@
     if (!wrap || !roomSession) return;
     wrap.innerHTML = "";
 
-    var me = roomSession.players.filter(function (p) { return p.self; })[0];
-    var them = roomSession.opponent;
+    var players = roomSession.players.slice().sort(function (a, b) {
+      if (a.host !== b.host) return a.host ? -1 : 1;
+      if (a.self !== b.self) return a.self ? -1 : 1;
+      return byJoinOrder(a, b);
+    });
+    /* 아직 presence 가 도착하기 전에도 내 자리는 보이게 */
+    if (!players.some(function (p) { return p.self; })) {
+      players.unshift({ key: roomSession.key || "me", nick: roomSession.nick, host: roomSession.isHost, self: true, joinedAt: Date.now() });
+    }
 
-    wrap.appendChild(playerCard({
-      nick: me ? me.nick : roomSession.nick,
-      tag: roomSession.isHost ? "방장" : "나",
-      state: "me",
-      ready: true
-    }));
-    wrap.appendChild(playerCard(them ? {
-      nick: them.nick,
-      tag: them.host ? "방장" : "도전자",
-      state: "them",
-      ready: true
-    } : {
-      nick: "상대를 기다리는 중",
-      tag: "",
-      state: "empty",
-      ready: false
-    }));
+    players.forEach(function (p) {
+      wrap.appendChild(playerCard({
+        nick: p.nick,
+        mine: p.self,
+        host: p.host,
+        ready: true,
+        state: p.self ? "me" : "them"
+      }));
+    });
+
+    var count = el("lobby-count");
+    if (count) count.textContent = players.length + " / " + ROOM_CAP + "명";
+
+    for (var i = players.length; i < ROOM_CAP; i++) {
+      wrap.appendChild(playerCard({
+        nick: "빈 자리",
+        tag: "기다리는 중",
+        state: "empty",
+        ready: false
+      }));
+    }
   }
 
   function playerCard(info) {
@@ -1675,30 +1804,54 @@
       '<span class="lp-avatar" aria-hidden="true">' + (info.ready ? "🍿" : "＋") + "</span>" +
       '<span class="lp-body"><span class="lp-name"></span><span class="lp-tag"></span></span>' +
       '<span class="lp-dot" aria-hidden="true"></span>';
-    card.querySelector(".lp-name").textContent = info.nick;
-    card.querySelector(".lp-tag").textContent = info.tag;
+    card.querySelector(".lp-name").textContent = info.nick + (info.mine ? " (나)" : "");
+    var tag = info.host ? "방장" : "참가자";
+    if (!info.ready) tag = info.tag || "입장 대기";
+    card.querySelector(".lp-tag").textContent = info.ready ? tag + " · 연결됨" : tag;
     return card;
   }
 
   function updateLobbyStatus() {
     if (!roomSession) return;
     var statusNode = el("lobby-status");
-    var ready = roomSession.players.filter(function (p) { return !p.self; }).length > 0;
+    if (!statusNode) return;
+    var count = roomSession.players.length;
+    var ready = count >= 2;
+
+    if (run && run.kind === "room" && !run.finished) {
+      statusNode.textContent = "대결이 진행 중이에요 · 끝나면 같은 방에서 다시 시작할 수 있어요";
+      statusNode.classList.remove("ready");
+      el("room-start").disabled = true;
+      return;
+    }
+    if (roomSession.matchLive) {
+      statusNode.textContent = "대결이 진행 중이에요 · 끝나면 함께 시작할 수 있어요";
+      statusNode.classList.remove("ready");
+      el("room-start").disabled = true;
+      return;
+    }
     if (roomSession.status !== "online") return;
 
-    if (run && run.kind === "room") return;
     if (ready) {
-      statusNode.textContent = roomSession.isHost ? "준비됐어요. 대결 시작을 눌러주세요!" : "방장이 시작하길 기다리는 중…";
+      statusNode.textContent = roomSession.isHost
+        ? count + "명 모였어요 · 대결 시작을 눌러주세요!"
+        : count + "명 모였어요 · 방장이 시작하길 기다리는 중…";
       statusNode.classList.add("ready");
     } else {
-      statusNode.textContent = roomSession.isHost ? "상대를 기다리는 중…" : "방장을 기다리는 중…";
+      statusNode.textContent = "친구를 기다리는 중… (2명부터 시작할 수 있어요)";
       statusNode.classList.remove("ready");
     }
-    el("room-start").disabled = !(roomSession.isHost && ready);
+    el("room-start").hidden = !roomSession.isHost;
+    el("room-start").disabled = !(roomSession.isHost && ready && roomSession.status === "online");
   }
 
   function startRoomMatch() {
     if (!roomSession || !roomSession.isHost) return;
+    if (roomSession.players.length < 2) {
+      el("lobby-status").textContent = "2명부터 시작할 수 있어요 · 친구를 기다려 주세요";
+      el("lobby-status").classList.remove("ready");
+      return;
+    }
     var deck = buildDeck(state.roomMode, state.roomGenre);
     var ids = deck.map(function (q) { return q.id; });
     roomSession.net.broadcast("start", {
@@ -1714,14 +1867,200 @@
     if (!roomSession) return;
     roomSession.started = true;
     roomSession.inGame = true;
+    roomSession.matchLive = true;
+
+    var peers = {};
+    /* 모든 화면에서 같은 순서로 보이도록 입장 순서로 정렬한다 */
+    roomSession.players.slice().sort(byJoinOrder).forEach(function (p) {
+      peers[p.key] = {
+        key: p.key, nick: p.nick, host: !!p.host, self: !!p.self,
+        score: 0, correct: 0, seconds: 0, ans: {}, done: false, left: false
+      };
+    });
+    if (!peers[roomSession.key]) {
+      peers[roomSession.key] = {
+        key: roomSession.key, nick: roomSession.nick, host: roomSession.isHost, self: true,
+        score: 0, correct: 0, seconds: 0, ans: {}, done: false, left: false
+      };
+    }
+    var keys = Object.keys(peers);
+
     startQuiz({
       kind: "room",
       mode: mode,
       genre: genre,
       deck: deck,
-      room: { code: roomSession.code }
+      room: { code: roomSession.code },
+      peers: peers,
+      matchKeys: keys
     });
-    el("vs-them-name").textContent = roomSession.opponent ? roomSession.opponent.nick : "상대";
+    renderRoomScoreboard();
+  }
+
+  function roomActivePeers() {
+    if (!run || !run.peers) return [];
+    return (run.matchKeys || []).map(function (k) { return run.peers[k]; })
+      .filter(function (p) { return p && !p.left; });
+  }
+
+  function updateRoomHead() {
+    if (!run || run.kind !== "room") return;
+    var node = el("vs-room-count");
+    if (!node) return;
+    node.textContent = roomActivePeers().length + "명 · " + (run.idx + 1) + "/" + run.deck.length + "문제";
+  }
+
+  function renderRoomScoreboard() {
+    var wrap = el("vs-players");
+    if (!wrap || !run || run.kind !== "room" || !run.peers) return;
+    wrap.innerHTML = "";
+    (run.matchKeys || []).forEach(function (key) {
+      var p = run.peers[key];
+      if (!p) return;
+      var card = document.createElement("div");
+      card.className = "vs-player" + (p.self ? " me" : "") + (p.left ? " gone" : "");
+      card.innerHTML =
+        '<span class="vp-name"></span>' +
+        '<span class="vp-line"><b class="vp-score">0</b><span class="vp-state"></span></span>';
+      card.querySelector(".vp-name").textContent = p.nick;
+      card.querySelector(".vp-score").textContent = String(p.score || 0);
+      var answered = p.ans[run.idx];
+      card.querySelector(".vp-state").textContent =
+        p.left ? "🚪" : (answered === undefined ? "⏳" : (answered ? "⭕" : "❌"));
+      wrap.appendChild(card);
+    });
+    updateRoomHead();
+  }
+
+  /* ── 문제 제한시간 (방 대결 전용) ── */
+
+  function startRoomClock() {
+    if (!run) return;
+    stopRoomClock();
+    run.roomDeadline = Date.now() + ROOM_SECONDS * 1000;
+    run.roomTimer = setInterval(function () {
+      if (!run || run.kind !== "room") return;
+      paintRoomClock();
+      if (!run.answered && Date.now() >= run.roomDeadline) {
+        stopRoomClock();
+        answer(-1, null);
+      }
+    }, 100);
+    paintRoomClock();
+  }
+
+  function stopRoomClock() {
+    if (run && run.roomTimer) clearInterval(run.roomTimer);
+    if (run) run.roomTimer = null;
+  }
+
+  function paintRoomClock() {
+    if (!run) return;
+    var node = el("vs-timer");
+    if (!node) return;
+    var left = Math.max(0, Math.ceil(((run.roomDeadline || 0) - Date.now()) / 1000));
+    node.textContent = "⏱ " + left;
+    node.classList.toggle("danger", left <= 5);
+  }
+
+  /* ── 답 제출 · 동기화 ── */
+
+  function recordMyRoomAnswer(ok, timeout) {
+    if (!run || !roomSession) return;
+    var me = run.peers && run.peers[roomSession.key];
+    if (me) {
+      me.ans[run.idx] = !!ok;
+      me.score = run.score;
+      me.correct = correctCount(run.results);
+    }
+    broadcastRoomAnswer(ok, timeout);
+  }
+
+  function broadcastRoomAnswer(ok, timeout) {
+    if (!roomSession || !roomSession.net || !run) return;
+    roomSession.net.broadcast("answer", {
+      from: roomSession.key,
+      nickname: roomSession.nick,
+      idx: run.idx,
+      ok: !!ok,
+      timeout: !!timeout,
+      score: run.score,
+      correct: correctCount(run.results)
+    });
+  }
+
+  function roomAllAnswered() {
+    if (!run || !run.peers) return true;
+    var keys = run.matchKeys || [];
+    for (var i = 0; i < keys.length; i++) {
+      var p = run.peers[keys[i]];
+      if (!p || p.left || p.done) continue;
+      if (p.ans[run.idx] === undefined) return false;
+    }
+    return true;
+  }
+
+  function maybeOpenRoomReveal() {
+    if (!run || run.kind !== "room" || revealOpen || advancing) return;
+    if (!run.answered || !run.pendingReveal) return;
+    if (!roomAllAnswered()) return;
+    clearTimeout(run.roomRevealDelay);
+    run.roomRevealDelay = setTimeout(openRoomReveal, 320);
+  }
+
+  function openRoomReveal() {
+    if (!run || run.kind !== "room" || revealOpen) return;
+    var info = run.pendingReveal;
+    if (!info) return;
+    run.pendingReveal = null;
+    clearTimeout(run.revealFallback);
+    if (info.roomPeers) info.extra = (info.extra || "") + roomPeerChipsHtml();
+    openReveal(info);
+    renderRoomScoreboard();
+  }
+
+  function roomPeerChipsHtml() {
+    var html = "";
+    if (!run || !run.peers) return html;
+    (run.matchKeys || []).forEach(function (key) {
+      var peer = run.peers[key];
+      if (!peer || peer.self) return;
+      var theirOk = peer.ans[run.idx];
+      if (peer.left) theirOk = false;
+      html += '<span class="rv-chip ' + (theirOk ? "they-ok" : "they-no") + '">' +
+        escapeHtml(peer.nick) + " " + (theirOk === undefined ? "…" : theirOk ? "⭕" : "❌") + "</span>";
+    });
+    return html;
+  }
+
+  /* 누군가의 제출 신호가 유실돼도 제한시간 뒤에는 반드시 해설로 넘어간다 */
+  function armRoomRevealFallback() {
+    if (!run) return;
+    clearTimeout(run.revealFallback);
+    var wait = Math.max(0, (run.roomDeadline || Date.now()) + 2500 - Date.now());
+    run.revealFallback = setTimeout(function () {
+      if (!run || run.kind !== "room" || !run.pendingReveal) return;
+      openRoomReveal();
+    }, wait + 300);
+  }
+
+  function syncPeersWithPresence() {
+    if (!run || run.kind !== "room" || !run.peers || !roomSession) return;
+    var present = {};
+    roomSession.players.forEach(function (p) { present[p.key] = p; });
+    (run.matchKeys || []).forEach(function (key) {
+      var peer = run.peers[key];
+      if (!peer) return;
+      if (present[key]) {
+        if (!peer.done) peer.left = false;
+        peer.nick = present[key].nick || peer.nick;
+      } else if (!peer.self && !peer.done) {
+        peer.left = true;
+      }
+    });
+    renderRoomScoreboard();
+    maybeOpenRoomReveal();
+    if (run.finished) renderRoomResult();
   }
 
   function onRoomEvent(event, payload) {
@@ -1729,6 +2068,7 @@
 
     if (event === "start") {
       if (roomSession.isHost) return;
+      if (run && run.kind === "room") return;
       var deck = (payload.deck || []).map(function (id) { return QMAP[id]; }).filter(Boolean);
       if (!deck.length) return;
       state.roomMode = payload.mode || state.roomMode;
@@ -1737,119 +2077,187 @@
       return;
     }
 
-    if (event === "progress" || event === "finish") {
-      if (run && run.kind === "room") {
-        run.theirCorrect = Number(payload.correct) || 0;
-        if (event === "finish") {
-          run.theirDone = true;
-          run.theirScore = Number(payload.score) || 0;
-          run.theirSeconds = Number(payload.seconds) || 0;
-          run.theirNick = payload.nickname || (roomSession.opponent && roomSession.opponent.nick) || "상대";
+    if (event === "answer") {
+      if (!run || run.kind !== "room" || !run.peers) return;
+      var peer = payload.from && run.peers[payload.from];
+      if (!peer || peer.self) return;
+      if (Number(payload.idx) !== run.idx) return;
+      peer.ans[run.idx] = !!payload.ok;
+      peer.score = Number(payload.score) || 0;
+      peer.correct = Number(payload.correct) || 0;
+      renderRoomScoreboard();
+      maybeOpenRoomReveal();
+      return;
+    }
+
+    if (event === "finish") {
+      if (!run || run.kind !== "room" || !run.peers) return;
+      var fin = payload.from && run.peers[payload.from];
+      if (fin) {
+        fin.done = true;
+        fin.correct = Number(payload.correct) || 0;
+        fin.score = Number(payload.score) || 0;
+        fin.seconds = Number(payload.seconds) || 0;
+        if (payload.answers) {
+          payload.answers.forEach(function (ok, i) {
+            if (fin.ans[i] === undefined) fin.ans[i] = !!ok;
+          });
         }
-        updateLiveHud();
-        maybeFinishRoomResult();
       }
+      if (run.finished) renderRoomResult();
+      return;
+    }
+
+    /* 방장이 다음 문제로 넘어갈 때 문제 번호를 맞춘다 */
+    if (event === "sync") {
+      if (!run || run.kind !== "room" || run.finished) return;
+      var nextIdx = Number(payload.idx);
+      if (!isFinite(nextIdx) || nextIdx <= run.idx || nextIdx >= run.deck.length) return;
+      closeReveal();
+      advancing = false;
+      run.idx = nextIdx;
+      renderQuestion();
+      return;
+    }
+
+    if (event === "live") {
+      roomSession.matchLive = !!payload.playing;
+      updateLobbyStatus();
       return;
     }
 
     if (event === "leave") {
-      if (run && run.kind === "room") {
-        run.themLeft = true;
-        el("vs-note").textContent = "상대 나감";
-        if (run.finished) renderRoomResult(false);
-      }
+      if (!run || run.kind !== "room" || !run.peers) return;
+      var gone = payload.from ? run.peers[payload.from] : null;
+      if (gone) gone.left = true;
+      renderRoomScoreboard();
+      maybeOpenRoomReveal();
+      if (run.finished) renderRoomResult();
       return;
     }
 
     if (event === "lobby") {
       closeReveal();
       advancing = false;
+      stopRoomClock();
       roomSession.started = false;
       roomSession.inGame = false;
+      roomSession.matchLive = false;
       run = null;
+      renderLobbyPlayers();
       showScreen("screen-room");
       updateLobbyStatus();
       return;
     }
   }
 
-  function sendRoomProgress(done) {
+  function finishRoom() {
+    if (!run || !roomSession) return;
+    run.finished = true;
+    stopRoomClock();
+    clearTimeout(run.revealFallback);
+    clearTimeout(run.roomRevealDelay);
+    run.myCorrect = correctCount(run.results);
+    run.mySeconds = secondsOf(run.results);
+    var me = run.peers && run.peers[roomSession.key];
+    if (me) {
+      me.correct = run.myCorrect;
+      me.score = run.score;
+      me.seconds = run.mySeconds;
+      me.done = true;
+    }
+    broadcastRoomFinish();
+    renderRoomResult();
+  }
+
+  function broadcastRoomFinish() {
     if (!roomSession || !roomSession.net || !run) return;
-    roomSession.net.broadcast(done ? "finish" : "progress", {
+    roomSession.net.broadcast("finish", {
+      from: roomSession.key,
       nickname: roomSession.nick,
-      correct: correctCount(run.results),
+      correct: run.myCorrect,
       score: run.score,
-      seconds: secondsOf(run.results),
-      idx: run.idx + 1
+      seconds: run.mySeconds,
+      answers: run.results.map(function (r) { return !!r.ok; })
     });
   }
 
-  function finishRoom() {
-    var mine = correctCount(run.results);
-    var mySecs = secondsOf(run.results);
-    run.myCorrect = mine;
-    run.mySeconds = mySecs;
-    run.finished = true;
-    sendRoomProgress(true);
-    renderRoomResult(!run.theirDone);
-  }
+  /* 1위~4위 순위표 — 점수 → 정답 수 → 빠른 시간 순 */
+  function renderRoomResult() {
+    if (!run || run.kind !== "room") return;
+    var total = run.deck.length;
+    var rows = (run.matchKeys || []).map(function (key, i) {
+      var p = run.peers[key];
+      if (!p) return null;
+      return {
+        nick: p.nick, self: !!p.self, left: !!p.left, done: !!p.done,
+        score: p.score || 0, correct: p.correct || 0, seconds: p.seconds || 0, order: i
+      };
+    }).filter(Boolean);
 
-  /* 내가 끝난 뒤에만 결과 화면을 그린다 — 상대가 먼저 끝나도 내 문제를 계속 풀 수 있게 */
-  function maybeFinishRoomResult() {
-    if (!run || run.kind !== "room" || !run.finished) return;
-    if (!run.theirDone) return;
-    renderRoomResult(false);
-  }
-
-  function renderRoomResult(waiting) {
-    var mine = run.myCorrect != null ? run.myCorrect : correctCount(run.results);
-    var mySecs = run.mySeconds != null ? run.mySeconds : secondsOf(run.results);
-    var theirs = run.theirCorrect;
-    var theyDone = run.theirDone;
-    var left = run.themLeft;
-
-    var verdict = "draw";
-    var sub = "";
-    if (left) {
-      verdict = "win";
-      sub = "상대가 방을 떠나 기권승입니다";
-    } else if (!theyDone) {
-      verdict = "wait";
-      sub = waiting ? "상대가 아직 푸는 중이에요 · 결과는 상대가 끝나면 확정됩니다" : "";
-    } else if (mine > theirs) {
-      verdict = "win";
-      sub = (mine - theirs) + "문제 차이로 이겼습니다";
-    } else if (mine < theirs) {
-      verdict = "lose";
-      sub = (theirs - mine) + "문제 차이로 졌습니다";
-    } else if (mySecs + 0.05 < (run.theirSeconds || 0)) {
-      verdict = "win";
-      sub = "같은 점수, 더 빠른 기록으로 이겼습니다";
-    } else if (mySecs > (run.theirSeconds || 0) + 0.05) {
-      verdict = "lose";
-      sub = "같은 점수, 상대가 더 빨랐습니다";
-    } else {
-      verdict = "draw";
-      sub = "점수도 시간도 똑같습니다";
+    if (!rows.some(function (r) { return r.self; })) {
+      rows.push({
+        nick: roomSession ? roomSession.nick : "나", self: true, left: false, done: true,
+        score: run.score, correct: run.myCorrect || 0, seconds: run.mySeconds || 0, order: 99
+      });
     }
+
+    rows.sort(function (a, b) {
+      if (a.left !== b.left) return a.left ? 1 : -1;
+      if (a.done !== b.done) return a.done ? -1 : 1;
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.correct !== a.correct) return b.correct - a.correct;
+      if (a.seconds !== b.seconds) return a.seconds - b.seconds;
+      return a.order - b.order;
+    });
+
+    var prev = null;
+    rows.forEach(function (r, i) {
+      if (prev && !prev.left && !r.left && prev.done && r.done &&
+          prev.score === r.score && prev.correct === r.correct) {
+        r.rank = prev.rank;
+      } else {
+        r.rank = i + 1;
+      }
+      prev = r;
+    });
+
+    var board = el("rm-board");
+    board.innerHTML = "";
+    rows.forEach(function (r) {
+      var li = document.createElement("li");
+      li.className = "rm-row" + (r.self ? " me" : "") + (r.left ? " gone" : "");
+      var medal = r.left ? "🚪" : r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : r.rank === 3 ? "🥉" : String(r.rank);
+      li.innerHTML =
+        '<span class="rm-pos">' + medal + "</span>" +
+        '<span class="rm-name"></span>' +
+        '<span class="rm-correct"></span>' +
+        '<span class="rm-score"><b>' + r.score + "</b><span>점</span></span>";
+      var suffix = r.self ? " (나)" : "";
+      if (r.left) suffix += " · 나감";
+      else if (!r.done) suffix += " · 진행 중";
+      li.querySelector(".rm-name").textContent = r.nick + suffix;
+      li.querySelector(".rm-correct").textContent = r.done ? r.correct + "/" + total : "—";
+      board.appendChild(li);
+    });
+
+    var me = rows.filter(function (r) { return r.self; })[0];
+    var pending = rows.filter(function (r) { return !r.done && !r.left; }).length;
+    var ranked = rows.filter(function (r) { return r.done && !r.left; });
 
     var verdictNode = el("rm-verdict");
-    if (verdict === "wait") {
-      verdictNode.textContent = "대기 중";
-      verdictNode.className = "vs-verdict wait";
+    if (me && me.done) {
+      verdictNode.textContent = me.rank === 1 ? "우승!" : me.rank + "위";
+      verdictNode.className = "vs-verdict " + (me.rank === 1 ? "win" : (me.rank >= ranked.length ? "lose" : "draw"));
     } else {
-      verdictNode.textContent = verdict === "win" ? "승리!" : verdict === "lose" ? "패배" : "무승부";
-      verdictNode.className = "vs-verdict " + verdict;
+      verdictNode.textContent = "결과 집계 중";
+      verdictNode.className = "vs-verdict wait";
     }
-    el("rm-sub").textContent = sub;
 
-    el("rm-me-score").textContent = String(mine);
-    el("rm-me-meta").textContent = mine + "/" + run.deck.length + " · " + fmtSecs(mySecs);
-    el("rm-them-score").textContent = theyDone ? String(theirs) : "—";
-    el("rm-them-name").textContent = run.theirNick || (roomSession && roomSession.opponent ? roomSession.opponent.nick : "상대");
-    el("rm-them-meta").textContent = theyDone
-      ? theirs + "/" + run.deck.length + " · " + fmtSecs(run.theirSeconds || 0)
-      : (left ? "기권" : "아직 푸는 중");
+    var sub = rows.length + "명 대결";
+    if (me) sub += " · " + me.correct + "/" + total + " 정답";
+    if (pending > 0) sub += " · " + pending + "명 아직 푸는 중";
+    el("rm-sub").textContent = sub;
 
     renderReview(run.results, "rm-review", "rm-wrong");
     showScreen("screen-room-result");
@@ -1952,6 +2360,7 @@
   function bind() {
     el("hint-btn").addEventListener("click", showHint);
     el("rv-next").addEventListener("click", function () {
+      if (run && run.kind === "room") return;   /* 방 대결은 5초 자동 넘김으로만 진행 */
       if (dismissReveal()) next();
     });
     el("quit").addEventListener("click", quitQuiz);
@@ -2058,7 +2467,10 @@
       if (!roomSession) { showScreen("screen-home"); return; }
       roomSession.started = false;
       roomSession.inGame = false;
+      roomSession.matchLive = false;
+      stopRoomClock();
       run = null;
+      renderLobbyPlayers();
       if (roomSession.net) roomSession.net.broadcast("lobby", { nickname: roomSession.nick });
       showScreen("screen-room");
       updateLobbyStatus();
@@ -2100,7 +2512,7 @@
         var btns = el("options").querySelectorAll(".option");
         var i = Number(e.key) - 1;
         if (btns[i] && !btns[i].disabled) btns[i].click();
-      } else if (e.key === "Enter" && isRevealOpen()) {
+      } else if (e.key === "Enter" && isRevealOpen() && !(run && run.kind === "room")) {
         e.preventDefault();
         if (dismissReveal()) next();
       }

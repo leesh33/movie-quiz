@@ -12,6 +12,8 @@ async function newPage(browser, nick) {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: IPHONE_UA
   });
+// QA 실행은 공개 랭킹판에 쓰지 않는다 (theko_lb_submit 응답만 대체)
+await ctx.route('**/rpc/theko_lb_submit', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saved: true, rank: 1, best: { nickname: 'QA', score: 80 } }) }));
   const page = await ctx.newPage();
   page.on('console', m => { if (m.type() === 'error') page.__errs.push('console: ' + m.text()); });
   page.on('pageerror', e => page.__errs.push('pageerror: ' + e.message));

@@ -6,6 +6,8 @@ const KEY = process.env.ADMIN_KEY || 'V8XFLFHD';
 
 const browser = await chromium.launch({ args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+// QA 실행은 공개 랭킹판에 쓰지 않는다 (theko_lb_submit 응답만 대체)
+await ctx.route('**/rpc/theko_lb_submit', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ saved: true, rank: 1, best: { nickname: 'QA', score: 80 } }) }));
 const page = await ctx.newPage();
 const errs = [];
 page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });

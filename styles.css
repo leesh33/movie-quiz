@@ -1905,3 +1905,109 @@ button {
 .vs-col-head span:nth-child(3),
 .vs-col-head span:nth-child(4) { text-align: center; }
 .vs-col-head span:last-child { color: rgba(232, 200, 122, 0.65); }
+
+/* ───────── 실시간 방 대결 · 2~4인 확장 ───────── */
+
+.vs-bar .vs-top { display: flex; align-items: center; gap: 8px; width: 100%; }
+.vs-bar.is-room {
+  display: block;
+  padding: 8px 10px;
+}
+.vs-bar.is-room .vs-top { display: none; }
+
+.vs-room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  color: var(--muted-2);
+}
+.vs-timer {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.vs-timer.danger { color: #ff8f6a; }
+
+.vs-players { display: flex; gap: 5px; }
+.vs-player {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 4px 5px;
+  border-radius: 9px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.vs-player.me {
+  border-color: rgba(232, 200, 122, 0.36);
+  background: linear-gradient(180deg, rgba(232, 200, 122, 0.14), rgba(232, 200, 122, 0.03));
+}
+.vs-player.gone { opacity: 0.45; }
+.vs-player .vp-name {
+  display: block;
+  font-size: 9.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vs-player .vp-line { display: block; margin-top: 1px; white-space: nowrap; }
+.vs-player .vp-score { font-size: 13px; font-weight: 800; color: var(--cream); }
+.vs-player.me .vp-score { color: var(--gold); }
+.vs-player .vp-state { margin-left: 3px; font-size: 10px; }
+
+/* 로비 — 4자리를 한 화면에 */
+.lobby-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 14px 2px 6px;
+  font-size: 11px;
+  color: var(--muted-2);
+}
+.lobby-head b { color: var(--gold); font-size: 12.5px; }
+.lobby-players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.lobby-player { padding: 9px 10px; gap: 8px; border-radius: 13px; }
+.lobby-player .lp-avatar { width: 28px; height: 28px; border-radius: 9px; font-size: 14px; }
+.lobby-player .lp-name { font-size: 12px; }
+.lobby-player .lp-tag { font-size: 9.5px; margin-top: 1px; }
+
+/* 방 결과 — 1~4위 순위표 */
+.rm-board { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rm-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+.rm-row.me {
+  border-color: rgba(232, 200, 122, 0.36);
+  background: linear-gradient(180deg, rgba(232, 200, 122, 0.12), rgba(232, 200, 122, 0.02));
+}
+.rm-row.gone { opacity: 0.55; }
+.rm-row .rm-pos { width: 22px; flex: none; font-size: 14px; font-weight: 800; text-align: center; }
+.rm-row .rm-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--cream);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rm-row .rm-correct { flex: none; font-size: 10.5px; color: var(--muted-2); }
+.rm-row .rm-score { flex: none; min-width: 42px; text-align: right; }
+.rm-row .rm-score b { font-size: 15px; font-weight: 800; color: var(--cream); }
+.rm-row.me .rm-score b { color: var(--gold); }
+.rm-row .rm-score span { margin-left: 1px; font-size: 9.5px; color: var(--muted-2); }

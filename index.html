@@ -94,10 +94,17 @@
 
     <!-- 대결: 상대 진행 상황 -->
     <div id="vs-bar" class="vs-bar" hidden>
-      <span class="vs-me"><b id="vs-my-score">0</b> 나</span>
-      <span class="vs-sep">VS</span>
-      <span class="vs-them"><b id="vs-them-score">0</b> <em id="vs-them-name">상대</em></span>
-      <span class="vs-note" id="vs-note"></span>
+      <div class="vs-top">
+        <span class="vs-me"><b id="vs-my-score">0</b> 나</span>
+        <span class="vs-sep">VS</span>
+        <span class="vs-them"><b id="vs-them-score">0</b> <em id="vs-them-name">상대</em></span>
+        <span class="vs-note" id="vs-note"></span>
+      </div>
+      <div class="vs-room-head" id="vs-room-head" hidden>
+        <span id="vs-room-count">2명 · 1/10문제</span>
+        <span class="vs-timer" id="vs-timer">⏱ 20</span>
+      </div>
+      <div class="vs-players" id="vs-players" hidden></div>
     </div>
 
     <div class="quiz-body">
@@ -305,7 +312,7 @@
     </div>
 
     <div class="room-help">
-      <p><b>방장</b>이 코드를 만들고 <b>대결 시작</b>을 누르면, 같은 10문제가 양쪽 화면에 동시에 뜹니다.</p>
+      <p><b>방장</b>이 코드를 만들고 <b>대결 시작</b>을 누르면, 같은 10문제가 모두의 화면에 동시에 뜹니다. <b>2명만 모여도</b> 시작할 수 있고, <b>최대 4명</b>까지 함께할 수 있어요.</p>
       <p>카톡으로 초대 링크를 보내면 코드 없이 닉네임만 확인하고 바로 들어옵니다.</p>
       <p class="room-help-note" id="room-entry-note" hidden></p>
     </div>
@@ -328,6 +335,10 @@
       <p class="lobby-mode" id="lobby-mode">전체 · 명대사 · 10문제</p>
     </div>
 
+    <div class="lobby-head">
+      <span>참가자</span>
+      <span><b id="lobby-count">1 / 4명</b> · 최대 4명</span>
+    </div>
     <div class="lobby-players" id="lobby-players"></div>
 
     <p class="lobby-status" id="lobby-status">상대를 기다리는 중…</p>
@@ -342,22 +353,11 @@
   <!-- ───────────── 실시간 대결 · 결과 ───────────── -->
   <section id="screen-room-result" class="screen">
     <div class="vs-verdict-wrap">
-      <p class="vs-verdict" id="rm-verdict">승리!</p>
-      <p class="vs-verdict-sub" id="rm-sub">1문제 차이로 이겼습니다</p>
+      <p class="vs-verdict" id="rm-verdict">우승!</p>
+      <p class="vs-verdict-sub" id="rm-sub">결과 집계 중</p>
     </div>
 
-    <div class="vs-cards">
-      <div class="vs-card me">
-        <span class="vc-who">나</span>
-        <b class="vc-score" id="rm-me-score">0</b>
-        <span class="vc-meta" id="rm-me-meta">0/10 · 0초</span>
-      </div>
-      <div class="vs-card them">
-        <span class="vc-who" id="rm-them-name">상대</span>
-        <b class="vc-score" id="rm-them-score">0</b>
-        <span class="vc-meta" id="rm-them-meta">—</span>
-      </div>
-    </div>
+    <ol class="rm-board" id="rm-board"></ol>
 
     <div class="review-head">
       <span>내가 틀린 문제</span>
