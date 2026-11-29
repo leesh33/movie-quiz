@@ -1,0 +1,153 @@
+/* 더코 — 개인정보처리방침 · 이용약관 · 고객지원 공통 서식
+   앱 안 화면(다크 + 골드)과 같은 톤. 문서만 읽는 페이지라 스크립트를 쓰지 않는다. */
+
+:root {
+  --bg: #08080d;
+  --panel: #12121b;
+  --line: rgba(232, 200, 122, 0.18);
+  --gold: #e8c87a;
+  --cream: #f6efe2;
+  --muted: #9a97a8;
+  --muted-2: #6f6c7d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(120% 60% at 50% -10%, #1b1726 0%, rgba(8, 8, 13, 0) 62%),
+    radial-gradient(90% 50% at 100% 100%, #1a1410 0%, rgba(8, 8, 13, 0) 60%),
+    var(--bg);
+  color: var(--cream);
+  font-family: "Paperlogy", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
+    "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.72;
+}
+
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: max(18px, env(safe-area-inset-top)) 20px calc(48px + env(safe-area-inset-bottom));
+}
+
+.top {
+  margin-bottom: 22px;
+}
+
+.top a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+  padding: 6px 10px 6px 0;
+}
+
+.top a:hover { color: var(--cream); }
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  letter-spacing: -0.4px;
+}
+
+h2 {
+  margin: 30px 0 8px;
+  font-size: 16px;
+  color: var(--gold);
+  letter-spacing: -0.2px;
+}
+
+.meta {
+  margin: 0 0 4px;
+  color: var(--muted-2);
+  font-size: 12.5px;
+}
+
+.lead {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 14px;
+  color: #ded9cf;
+}
+
+p, li { font-size: 14.5px; color: #ded9cf; }
+
+ul { margin: 8px 0 0; padding-left: 18px; }
+li { margin: 5px 0; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 13.5px;
+}
+
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+th {
+  width: 34%;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+td { color: #ded9cf; }
+
+a.inline { color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+
+.foot {
+  margin-top: 34px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+  color: var(--muted-2);
+  font-size: 12.5px;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 26px 0 0;
+}
+
+.nav a {
+  flex: none;
+  padding: 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.nav a:hover { color: var(--cream); border-color: var(--gold); }
+
+.faq {
+  margin-top: 10px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+}
+
+.faq + .faq { margin-top: 10px; }
+
+.faq b { display: block; color: var(--cream); font-size: 14px; margin-bottom: 4px; }
+.faq p { margin: 0; font-size: 13.5px; color: #cfc9c0; }
+
+@media (max-width: 380px) {
+  .page { padding-left: 16px; padding-right: 16px; }
+  h1 { font-size: 21px; }
+  th, td { padding: 8px; }
+}

@@ -427,10 +427,18 @@ button {
   margin-top: var(--home-gap);
   padding-top: 10px;
   border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+.foot-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+.foot-links {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 1px;
 }
 .home-foot p {
   min-width: 0;
@@ -442,6 +450,15 @@ button {
   text-overflow: ellipsis;
 }
 .home-foot .link-btn { flex: none; font-size: 11px; }
+.home-foot .foot-link {
+  flex: none;
+  padding: 3px 0;
+  font-size: 10.5px;
+  color: var(--muted-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-foot .foot-link:active { color: var(--cream); }
 
 /* ───────────── 퀴즈 ───────────── */
 
