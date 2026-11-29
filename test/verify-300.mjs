@@ -59,22 +59,27 @@ for (let g = 1; g < genreNames.length; g++) {
   let found = null;
   let firstInfo = null;
   for (let attempt = 0; attempt < 8; attempt++) {
-    await page.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
-    await page.waitForTimeout(220);
-    const modeTexts = await page.locator('#mode-list .mode').allInnerTexts();
-    await page.locator('#mode-list .mode').nth(modeTexts.findIndex((t) => t.includes('명장면'))).click();
-    await page.waitForTimeout(130);
-    await page.locator('#genre-list .genre').nth(g).click();
-    await page.waitForSelector('#screen-quiz.active');
-    await page.waitForTimeout(420);
-    const info = await page.evaluate(() => {
-      const img = document.querySelector('#q-media img');
-      return { src: img && img.getAttribute('src'), ok: !!img && img.complete && img.naturalWidth >= 800, w: img ? img.naturalWidth : 0 };
-    });
-    if (attempt === 0) firstInfo = info;
-    if (info.ok && /-(07|08|09|10)\.jpg$/.test(info.src || '')) {
-      found = info;
-      break;
+    try {
+      await page.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
+      await page.waitForSelector('#mode-list .mode', { timeout: 15000 });
+      await page.waitForTimeout(250);
+      await page.locator('#mode-list .mode', { hasText: '명장면' }).first().click();
+      await page.waitForTimeout(180);
+      await page.locator('#genre-list .genre').nth(g).click({ timeout: 15000 });
+      await page.waitForSelector('#screen-quiz.active', { timeout: 15000 });
+      await page.waitForTimeout(500);
+      const info = await page.evaluate(() => {
+        const img = document.querySelector('#q-media img');
+        return { src: img && img.getAttribute('src'), ok: !!img && img.complete && img.naturalWidth >= 800, w: img ? img.naturalWidth : 0 };
+      });
+      if (attempt === 0) firstInfo = info;
+      if (info.ok && /-(07|08|09|10)\.jpg$/.test(info.src || '')) {
+        found = info;
+        break;
+      }
+    } catch (e) {
+      if (attempt === 7) console.log('  retry failed:', e.message.split('\n')[0]);
+      await page.waitForTimeout(800);
     }
   }
   check(`${genreNames[g]} 명장면 이미지 로드`, !!firstInfo && firstInfo.ok, `${firstInfo && firstInfo.src} (${firstInfo && firstInfo.w}px)`);
