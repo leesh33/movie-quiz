@@ -238,12 +238,13 @@
     el("mode-desc").textContent = desc ? desc.desc : "";
   }
 
-  function bestText(record, mode) {
+  function bestText(record, mode, compact) {
     if (!record || !record.plays) return "첫 도전";
     if (mode === "sudden") {
       var streak = record.bestStreak || record.maxCombo || 0;
       return streak ? "최고 " + streak + "연속" : "첫 도전";
     }
+    if (compact) return "최고 " + record.best + "점";
     return "최고 " + record.best + "점 · " + record.bestAcc + "%";
   }
 
@@ -263,18 +264,18 @@
       if (g.id === "all") {
         b.innerHTML =
           '<span class="g-emoji" aria-hidden="true">' + g.emoji + "</span>" +
-          '<span class="g-text"><span class="g-name">전체 · 랜덤</span>' +
-          '<span class="g-desc">' + g.desc + '</span>' +
-          '<span class="g-meta"><span class="g-count">' + size + "문제</span>" +
-          '<span class="g-best">' + bestText(rec, state.mode) + "</span></span></span>" +
+          '<span class="g-text"><span class="g-name">전체 랜덤 시작</span>' +
+          '<span class="g-sub">' + bestText(rec, state.mode, "compact") + '</span></span>' +
+          '<span class="g-count">' + size + "문제</span>" +
           '<span class="g-arrow" aria-hidden="true">▶</span>';
+        b.title = g.name + " · " + g.desc;
       } else {
         b.innerHTML =
-          '<span class="g-emoji" aria-hidden="true">' + g.emoji + "</span>" +
-          '<span class="g-name">' + g.name + "</span>" +
-          '<span class="g-desc">' + g.desc + "</span>" +
+          '<span class="g-top"><span class="g-emoji" aria-hidden="true">' + g.emoji + "</span>" +
+          '<span class="g-name">' + g.name + "</span></span>" +
           '<span class="g-meta"><span class="g-count">' + size + "문제</span>" +
-          '<span class="g-best">' + bestText(rec, state.mode) + "</span></span>";
+          '<span class="g-best">' + bestText(rec, state.mode, "compact") + "</span></span>";
+        b.title = g.name + " · " + g.desc;
       }
 
       b.addEventListener("click", function () {
