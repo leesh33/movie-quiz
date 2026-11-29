@@ -6,7 +6,9 @@ const VIEWPORTS = [
   { name: '390x844', width: 390, height: 844 },
   { name: '390x700', width: 390, height: 700 },
   { name: '375x667', width: 375, height: 667 },
-  { name: '360x640', width: 360, height: 640 }
+  { name: '360x640', width: 360, height: 640 },
+  { name: '390x664', width: 390, height: 664 },
+  { name: '320x568', width: 320, height: 568 }
 ];
 
 const browser = await chromium.launch();
