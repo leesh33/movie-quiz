@@ -6,3 +6,5 @@ node_modules/
 verify-shots/
 .server.log
 test/*.log
+
+.build/

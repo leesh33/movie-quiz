@@ -1,4 +1,4 @@
-/* 더코 — 라이브 200문제 반영 확인 + 390x844 스크린샷 */
+/* 더코 — 라이브 300문제 반영 확인 + 390x844 스크린샷 */
 import { chromium } from '/workspace/reelpin-verify-v2.13/node_modules/playwright/index.mjs';
 
 const BASE = process.env.BASE || 'https://deoco.vercel.app';
@@ -28,12 +28,12 @@ const stat = await page.evaluate(() => ({
 }));
 console.log('live questions:', stat.n, '· 명대사', stat.quotes, '· 명장면', stat.scenes);
 console.log('total-line:', stat.total, '| subtitle:', stat.sub, '| docWidth:', stat.doc);
-await page.screenshot({ path: `${OUT}/live-20-home-200.png` });
+await page.screenshot({ path: `${OUT}/live-20-home-300.png` });
 
 // 하단 합계 줄이 보이게 스크롤
 await page.evaluate(() => document.getElementById('total-line').scrollIntoView({ block: 'end' }));
 await page.waitForTimeout(500);
-await page.screenshot({ path: `${OUT}/live-21-total-200.png` });
+await page.screenshot({ path: `${OUT}/live-21-total-300.png` });
 
 // 장면 문제 하나 띄워 이미지 로드 확인
 await page.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
@@ -49,8 +49,8 @@ const scene = await page.evaluate(() => {
   return { src: img && img.getAttribute('src'), ok: !!img && img.complete && img.naturalWidth > 0, w: img ? img.naturalWidth : 0 };
 });
 console.log('live scene:', scene.src, scene.ok ? 'OK' : 'FAIL', scene.w + 'px');
-await page.screenshot({ path: `${OUT}/live-22-scene-200.png` });
+await page.screenshot({ path: `${OUT}/live-22-scene-300.png` });
 
 console.log('errors:', errs.length ? errs : []);
 await browser.close();
-process.exit(stat.n === 200 && scene.ok && !errs.length ? 0 : 1);
+process.exit(stat.n === 300 && scene.ok && !errs.length ? 0 : 1);

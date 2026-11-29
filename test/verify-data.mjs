@@ -1,7 +1,8 @@
 /* 더코 — 문제 은행 전수 검사 (의존성 없음)
  * 실행: node test/verify-data.mjs
  * 검사 항목: 총 문제 수, 장르/유형 분포, 중복 ID, 중복 영화, 보기 4개·정답 포함,
- *            필수 메타(영화·연도·감독·출연·해설·대사/이미지) 누락, 한자 혼입, 장면 이미지 파일 존재
+ *            필수 메타(영화·연도·감독·출연·해설·대사/이미지) 누락, 한자 혼입, 장면 이미지 파일 존재,
+ *            모든 모드·장르에서 10문제(100점 만점) 성립 여부
  */
 import fs from 'fs';
 import path from 'path';
@@ -64,11 +65,25 @@ list.forEach((q, i) => {
   films.set(q.film, (films.get(q.film) || 0) + 1);
 });
 
-if (list.length !== 200) errors.push(`총 문제 수 ${list.length} (200이어야 함)`);
+if (list.length !== 300) errors.push(`총 문제 수 ${list.length} (300이어야 함)`);
 GENRES.forEach((g) => {
   const s = stats[g];
   if (!s) errors.push(`${g}: 문제 없음`);
-  else if (s.quote + s.scene !== 40) warnings.push(`${g}: ${s.quote + s.scene}문제 (40 기준)`);
+  else {
+    if (s.quote + s.scene !== 60) errors.push(`${g}: ${s.quote + s.scene}문제 (60이어야 함)`);
+    if (s.quote !== 50) errors.push(`${g}: 명대사 ${s.quote} (50이어야 함)`);
+    if (s.scene !== 10) errors.push(`${g}: 명장면 ${s.scene} (10이어야 함)`);
+  }
+});
+
+// 모든 모드 × 장르에서 라운드가 10문제(=100점 만점)인지 확인 (app.js roundSize와 같은 규칙)
+const ROUND = 10;
+['all', ...GENRES].forEach((g) => {
+  ['quote', 'scene', 'mix'].forEach((mode) => {
+    const inGenre = list.filter((q) => (g === 'all' || q.genre === g) && (mode === 'mix' || q.type === mode));
+    const size = Math.min(ROUND, inGenre.length);
+    if (size !== ROUND) errors.push(`${g}/${mode}: ${size}문제 (10문제여야 함)`);
+  });
 });
 
 const quotes = list.filter((q) => q.type === 'quote');

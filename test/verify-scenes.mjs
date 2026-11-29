@@ -1,4 +1,4 @@
-/* 더코 — 200문제 반영·명장면 이미지 검사 + 390x844 스크린샷 (간단 버전) */
+/* 더코 — 300문제 반영·명장면 이미지 검사 + 390x844 스크린샷 (간단 버전) */
 import { chromium } from '/workspace/reelpin-verify-v2.13/node_modules/playwright/index.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8123';
@@ -19,7 +19,7 @@ await page.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
 await page.waitForTimeout(700);
 console.log('total-line:', await page.locator('#total-line').innerText());
 console.log('meta:', await page.getAttribute('meta[name="description"]', 'content'));
-await page.screenshot({ path: `${OUT}/local-24-home-200.png` });
+await page.screenshot({ path: `${OUT}/local-24-home-300.png` });
 
 // 모든 명장면 이미지 HTTP 확인 + 장면 1개 렌더 확인 (장르별로 한 번씩)
 const images = await page.evaluate(() => window.THEKO_DATA.questions.filter((q) => q.type === 'scene').map((q) => q.image));
@@ -31,7 +31,7 @@ for (const p of uniq) {
 }
 console.log(`명장면 이미지 ${uniq.length}개 · 정상 ${uniq.length - broken.length}개`);
 
-for (const genreName of ['전체 · 랜덤', '범죄·느와르', '코미디·휴먼', '로맨스·멜로', '액션·스릴러', '드라마·사극']) {
+for (const genreName of ['전체 랜덤 시작', '범죄·느와르', '코미디·휴먼', '로맨스·멜로', '액션·스릴러', '드라마·사극']) {
   await page.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
   await page.waitForTimeout(300);
   const modes = await page.locator('#mode-list .mode').allInnerTexts();
@@ -47,7 +47,7 @@ for (const genreName of ['전체 · 랜덤', '범죄·느와르', '코미디·�
     return { src: img && img.getAttribute('src'), ok: !!img && img.complete && img.naturalWidth > 0, w: img ? img.naturalWidth : 0, ask: document.getElementById('q-ask').textContent };
   });
   console.log(genreName, '→', info.src, info.ok ? 'OK' : 'FAIL', info.w + 'px');
-  if (genreName === '범죄·느와르') await page.screenshot({ path: `${OUT}/local-25-scene-200.png` });
+  if (genreName === '범죄·느와르') await page.screenshot({ path: `${OUT}/local-25-scene-300.png` });
 }
 
 console.log('errors:', errs.length ? errs : []);
