@@ -125,7 +125,34 @@ await A.waitForFunction(() => document.getElementById('lobby-count').textContent
 await A.waitForTimeout(600);
 check('2명에서 대결 시작 버튼 활성', await startEnabled(A), (await lobbyCount(A)) + ' | ' + (await A.locator('#lobby-status').innerText()));
 await shot(A, 'lobby-2-startable', true);
-await A.locator('#room-leave').click();
+
+/* ───────── 1-1. 제한시간 5초 — 아무도 답하지 않으면 5초 뒤 해설 팝업, 5초 자동 넘김 ───────── */
+await A.locator('#room-start').click();
+await Promise.all([A, B].map(p => p.waitForSelector('#screen-quiz.active', { timeout: 15000 })));
+await Promise.all([A, B].map(p => waitQuestion(p, 1)));
+await A.waitForTimeout(300);
+const timerA = (await A.locator('#vs-timer').innerText()).trim();
+const timerB = (await B.locator('#vs-timer').innerText()).trim();
+check('방 대결 제한시간이 5초로 표시', /^⏱\s*5$/.test(timerA) && /^⏱\s*5$/.test(timerB), 'A="' + timerA + '" B="' + timerB + '"');
+await shot(A, 'room-5s-timer', false);
+const tQ = Date.now();
+await Promise.all([A, B].map(p => p.waitForSelector('#reveal:not([hidden])', { timeout: 12000 })));
+const tReveal = Date.now();
+const revealAfter = tReveal - tQ;
+const headA = (await A.locator('#rv-head').innerText()).trim();
+check('미제출 상태로 5초 경과 → 시간 초과 해설 팝업', /시간 초과/.test(headA) && revealAfter >= 3800 && revealAfter <= 8000, headA + ' · 약 ' + (Math.round(revealAfter / 100) / 10) + '초 뒤');
+const chipsA = (await A.locator('#rv-extra').innerText().catch(() => '')).replace(/\n/g, ' ');
+check('미제출 참가자가 해설에 ❌로 표시', /❌/.test(chipsA), chipsA);
+check('해설 팝업 자동 넘김 카운트다운 표시', /초 후 자동 넘김/.test(await A.locator('#rv-auto').innerText()));
+await shot(A, 'room-5s-timeout', false);
+await Promise.all([A, B].map(p => waitQuestion(p, 2)));
+const tNext = Date.now();
+const autoAfter = tNext - tReveal;
+check('해설 팝업이 약 5초 뒤 자동으로 다음 문제로', autoAfter >= 4200 && autoAfter <= 8000, '약 ' + (Math.round(autoAfter / 100) / 10) + '초');
+await shot(A, 'room-5s-next', false);
+
+await A.locator('#quit').click();
+await A.waitForTimeout(600);
 await B.goto(BASE + '/index.html', { waitUntil: 'networkidle' });
 
 /* ───────── 2. 4명 입장 · 정원 초과 차단 ───────── */

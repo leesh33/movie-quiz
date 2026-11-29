@@ -20,7 +20,7 @@
   var SUDDEN_SECONDS = 15;
   var REVEAL_SECONDS = 5;
   var ROOM_CAP = 4;          /* 실시간 방 정원 */
-  var ROOM_SECONDS = 20;     /* 방 대결 문제당 제한시간 */
+  var ROOM_SECONDS = 5;      /* 방 대결 문제당 제한시간 */
 
   var MODES = [
     { id: "quote", emoji: "💬", name: "명대사", sub: "→ 영화", desc: "대사를 읽고 영화 맞히기" },
@@ -1960,7 +1960,7 @@
     if (!node) return;
     var left = Math.max(0, Math.ceil(((run.roomDeadline || 0) - Date.now()) / 1000));
     node.textContent = "⏱ " + left;
-    node.classList.toggle("danger", left <= 5);
+    node.classList.toggle("danger", left <= 2);
   }
 
   /* ── 답 제출 · 동기화 ── */
