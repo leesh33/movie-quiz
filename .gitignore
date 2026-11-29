@@ -8,3 +8,7 @@ verify-shots/
 test/*.log
 
 .build/
+
+# 스토어 스크린샷 원본·결과물(무겁다) — tools/, test/ 로 다시 만들 수 있다
+store-assets/raw/
+store-assets/iphone-6.7/
