@@ -166,6 +166,27 @@ movie-quiz-web/
   - 랭킹 화면 두 보드, 어드민 통계, 결과 카드 PNG(1080×1350) 다운로드
   - 콘솔/페이지 에러 0건, 390px 가로 오버플로 없음
 - 검증 스크린샷: `verify-shots/`
+- 상단 Safe Area (`node test/safe-area.mjs`, `BASE` 로 로컬·라이브)
+  - 안드로이드 앱(엣지투엣지 WebView): 헤더가 상태바 아래(테스터 기기 상태바 32px + 12px)
+  - 다음 빌드(앱이 실제 상태바 높이 26dp 를 전달): 그 값 + 12px
+  - 안드로이드 크롬·iOS 사파리: 예전과 같이 12px (회귀 없음), 가로 넘침·콘솔 오류 0
+- 검증 스크린샷: `verify-shots/`
+
+## 안드로이드 상단 Safe Area
+
+안드로이드 앱은 상태바 밑까지 화면을 그리는(엣지투엣지) WebView 로 이 페이지를 띄우는데, 그 안에서는
+`env(safe-area-inset-top)` 이 **0px** 로 나옵니다(iOS WKWebView 는 47~59). 그래서 헤더(🎬 아이콘·`더코`)가
+상태바와 겹쳤습니다. 지금은 이렇게 동작합니다.
+
+- `index.html` head 인라인 스크립트 — 안드로이드 앱일 때만 `--app-safe-top` 을 채웁니다.
+  신호 두 가지: ① 앱이 심는 `window.__DEOCO_NATIVE__.platform === 'android'` (+ 있으면 `insets.top`),
+  ② UA 의 `; wv)`. 값이 없으면 **32px**(테스터 기기 실측). iOS 앱·일반 브라우저에서는 아무 일도 하지 않습니다.
+- `styles.css` — `--pad-top: max(12px, env(safe-area-inset-top, 0px), calc(var(--app-safe-top, 0px) + 12px))`.
+  모든 화면이 `#app` 패딩을 쓰므로 홈·퀴즈·랭킹·대결이 한 번에 고쳐집니다(홈 무스크롤 계산도 이 값을 씀).
+- 앱 쪽(`deoco-app`)은 다음 네이티브 빌드에서 `StatusBar.currentHeight`(dp)를 `insets.top` 으로 넘겨
+  기기별 정확한 값을 씁니다. 지금 플레이에 올라간 1.0.0 빌드는 값을 안 넘기므로 웹이 32px 로 잡습니다.
+  라이브 웹만 고쳤으므로 앱 재배포·재설치 없이, 앱을 완전히 종료했다 다시 열면 반영됩니다.
+- 검사: `BASE=https://deoco.vercel.app node test/safe-area.mjs`
 
 ## 배포 방식
 
