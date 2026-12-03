@@ -18,7 +18,12 @@
   --radius: 18px;
   --shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.9);
   /* 화면 여백 — 홈 무스크롤 계산에도 그대로 쓰인다 */
-  --pad-top: max(12px, env(safe-area-inset-top));
+  /* 상단 안전 여백
+     · iOS(WKWebView)·일반 브라우저 : env(safe-area-inset-top) 그대로, 없으면 12px
+     · 안드로이드 앱(엣지투엣지 WebView) : env() 가 0 으로 나와 헤더가 상태바 밑으로 올라간다.
+       index.html 이 앱 신호(platform/insets)나 WebView UA(; wv))를 보고 넣어 주는
+       --app-safe-top(상태바 높이)에 원래의 12px 호흡을 더해 쓴다. */
+  --pad-top: max(12px, env(safe-area-inset-top, 0px), calc(var(--app-safe-top, 0px) + 12px));
   --pad-x: 18px;
   --pad-bot: calc(14px + env(safe-area-inset-bottom));
   /* 홈 섹션 사이 여백 — 화면이 낮으면 촘촘하게, 높으면 여유 있게 */

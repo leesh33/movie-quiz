@@ -6,6 +6,22 @@
 <meta name="theme-color" content="#0A0A10" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<script>
+  /* 상단 안전 여백 — 안드로이드 앱(엣지투엣지 WebView)은 env(safe-area-inset-top) 이 0 이라
+     헤더가 상태바와 겹친다. 앱이 실어 보낸 신호(window.__DEOCO_NATIVE__)나 WebView UA(; wv))로
+     안드로이드 앱일 때만 상태바 높이를 --app-safe-top 에 넣는다(iOS 앱·일반 브라우저는 그대로). */
+  (function () {
+    try {
+      var ua = navigator.userAgent || '';
+      var bridge = window.__DEOCO_NATIVE__ || {};
+      var isAndroidApp = bridge.platform === 'android' || (/Android/i.test(ua) && /;\s*wv\)/.test(ua));
+      if (!isAndroidApp) return;
+      var top = bridge.insets && typeof bridge.insets.top === 'number' ? bridge.insets.top : 0;
+      document.documentElement.style.setProperty('--app-safe-top', (top > 0 ? top : 32) + 'px');
+      document.documentElement.className += ' android-webview';
+    } catch (e) {}
+  })();
+</script>
 <meta name="description" content="더코 — 한국·해외 영화 명대사·명장면 퀴즈. 300개의 영화 명대사와 명장면으로 즐기는 4지선다 퀴즈. 친구와 실시간 대결, 도전장, 서든데스, 전체 랭킹." />
 <title>더코 — 한국·해외 영화 명대사·명장면 퀴즈</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
